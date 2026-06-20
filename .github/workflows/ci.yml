@@ -34,3 +34,48 @@ jobs:
       - run: uv run python -m compileall app
       - run: uv run alembic upgrade head   # migrations apply cleanly (SQLite)
       - run: uv run python -c "import app.main"
+
+  security:
+    name: Security (deps + SAST + secrets)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # gitleaks scans full history
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+
+      # Python dependency vulnerability audit (server + agent).
+      - name: pip-audit (server)
+        working-directory: server
+        run: |
+          uv sync --frozen
+          uv run --with pip-audit pip-audit
+
+      - name: pip-audit (agent)
+        working-directory: agent
+        run: |
+          uv sync --frozen
+          uv run --with pip-audit pip-audit
+
+      # Static analysis of the backend (fails on medium/high findings).
+      - name: bandit SAST (server)
+        working-directory: server
+        run: uv run --with bandit bandit -r app -ll
+
+      # Node dependency audit. Gates on PRODUCTION (shipped) deps; the Vite dev
+      # server has known dev-only advisories tracked for a planned Vite upgrade,
+      # so they are excluded here via --omit=dev rather than masked.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: npm audit (production deps)
+        run: npm audit --omit=dev --audit-level=high
+
+      # Secret scanning across the full git history.
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
