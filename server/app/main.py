@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.dialer import start_dialer, stop_dialer
 from app.post_call import start_post_call, stop_post_call
+from app.retention import start_retention, stop_retention
 from app.routers import accounts, admin_ops, auth, overview, plans
 from app.routers import (
     agents,
@@ -35,12 +36,15 @@ async def lifespan(_: FastAPI):
         )
     # Create tables (and seed demo data when AUTO_SEED is on) at startup.
     init_db()
-    # Background workers: the power dialer + the post-call intelligence runner.
+    # Background workers: the power dialer + the post-call intelligence runner +
+    # the PII retention sweeper (the last only runs if a retention window is set).
     start_dialer()
     start_post_call()
+    start_retention()
     yield
     await stop_dialer()
     await stop_post_call()
+    await stop_retention()
 
 
 app = FastAPI(

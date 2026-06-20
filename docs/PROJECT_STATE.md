@@ -439,13 +439,48 @@ Cascaded STT→LLM→TTS over the Vobiz SIP trunk is proven end-to-end.
   tenants. Full admin+customer app smoke green on Postgres. **Bug caught by the role split
   (invisible on SQLite):** `get_current_admin` read `admin_users` on the tenant engine →
   permission denied; fixed to use `get_privileged_db`.
-- **WS5 — CI dependency/secret scanning:** **deferred** (no git repo yet; `git init` + push,
-  then pip-audit/npm audit/bandit/gitleaks in CI).
+- **WS5 — CI dependency/secret scanning (done & pushed):** repo **git-init'd + committed +
+  synced to GitHub** (`udaydt/vani-ai-phase2`, branch `main`); pre-commit secret scan + the
+  `.gitignore` confirm no `.env`/`.db`/secrets are tracked. New `security` job in
+  `.github/workflows/ci.yml`: **pip-audit** (server+agent), **bandit** SAST (server, fails on
+  med/high), **npm audit** (`--omit=dev` → gates production deps), **gitleaks** (full history).
+  Triage + fixes: `pydantic-settings` 2.14.1→**2.14.2** (server pip-audit now clean); esbuild
+  pinned via package.json `overrides` to **^0.25.0** (resolved 0.25.12; `npm run build` verified)
+  → production web deps **0 vulnerabilities**; agent clean; bandit no med/high. **Deferred:** a
+  Vite major upgrade (5→8) for 3 remaining **dev-server-only** advisories (`server.fs.deny`
+  bypass, optimized-deps path traversal, launch-editor UNC) — they don't affect the prod build.
 - **Dev still defaults to SQLite** (RLS inert there); set `DATABASE_URL` + `TENANT_DATABASE_URL`
   + `TENANT_DB_PASSWORD` to run on Postgres (see `.env.example`). Verification used a throwaway
   Neon DB; the `vani_app` password used there should be rotated for any real use.
 
-### Phases done: **0–8** fully; **9 technical-security scope DONE & verified** (RLS enforced on Postgres, fail-closed secrets + rotation, auth/transport hardening, rate-limiting & abuse caps). **Deferred from 9:** compliance bundle (DLT-TRAI, consent/recording-disclosure, dial-time DNC, PII retention/deletion, pen-test, KMS) + CI scanning (WS5). Cross-cutting remainder before production: AMD; real payment gateway. Next per roadmap: finish 9's deferred compliance + WS5 → Phase 10 (infra/scale/observability: the full SQLite→Postgres cutover lands here) → 11 (QA/beta) → 12 (launch).
+### 🟢 Phase 9 — Compliance & privacy — built & verified (2026-06-20)
+> The deferred compliance bundle, built as in-product features + runbooks. **KMS stays
+> Phase 10** (your decision); the DLT/TRAI registration + pen-test are external, driven by
+> the docs below. Migration `a3c8e1f0b9d2` adds `calls.consent_disclosed` + `calls.redacted_at`.
+
+- **WS-A Recording disclosure:** per-agent `recording_disclosure` (in `AgentConfig`/draft_config)
+  → returned by `agent_runtime` → the worker speaks it **before** the first message on outbound
+  calls ([agent/app/worker.py](../agent/app/worker.py)); `place_call` stamps `Call.consent_disclosed`
+  when a disclosure + recording are configured. UI: "Recording disclosure" field in the agent
+  builder (+ "Use recommended") and a **"Recording disclosed"** badge in the Conversations drawer.
+- **WS-B Dial-time DNC + auto opt-out:** `app/dnc.py` (`is_suppressed`/`suppress`); test-call
+  endpoint → **409** on a DNC number, the dialer suppresses, and `place_call` has a last-line
+  guard (records a canceled "dnc-suppressed" call). Post-call `do_not_call` disposition →
+  **auto-adds the number to DNC** + suppresses its pending contacts.
+- **WS-C PII retention + right-to-deletion:** config windows `RECORDING_/TRANSCRIPT_RETENTION_DAYS`
+  + `PII_REDACT_AFTER_DAYS` (0 = off); `app/retention.py` sweeper loop (lifespan, privileged
+  session, only runs if a window is set) deletes recordings (S3 `storage.delete_object`) +
+  transcripts and masks numbers past their window. On-demand **`POST /api/calls/{id}/erase`**
+  (deletes recording + transcript, masks numbers, stamps `redacted_at`); UI "Delete recording &
+  transcript" action + "PII erased" state in the drawer.
+- **WS-D Docs:** [compliance-dlt-trai.md](./compliance-dlt-trai.md) (registration runbook +
+  the in-product controls that support it) and [security-pentest-readiness.md](./security-pentest-readiness.md)
+  (scope, trust boundaries, controls, known gaps, test accounts, rules of engagement).
+- **Verified:** SQLite TestClient (disclosure flow, DNC→409, erase, retention sweep, auto-opt-out)
+  + browser (agent-builder field, drawer badge + erase, zero console errors) + **Neon Postgres
+  under RLS** (isolation 4/4 still green, DNC→409, erase works through the tenant engine).
+
+### Phases done: **0–8** fully; **Phase 9 COMPLETE & verified** — technical security (RLS on Postgres, fail-closed secrets + rotation, auth/transport, rate-limiting & abuse, CI scanning) **and** compliance/privacy (recording disclosure, dial-time DNC + auto opt-out, PII retention + right-to-deletion, DLT-TRAI + pen-test runbooks). **Only Phase-9-adjacent item parked in Phase 10:** KMS envelope encryption. **External (driven by the runbooks):** the actual DLT/TRAI registration + a third-party pen-test. Cross-cutting remainder before production: AMD; real payment gateway; a planned **Vite major upgrade** (dev-server advisories). Next per roadmap: Phase 10 (infra/scale/observability: the full SQLite→Postgres cutover lands here) → 11 (QA/beta) → 12 (launch).
 
 ---
 
@@ -463,8 +498,9 @@ Cascaded STT→LLM→TTS over the Vobiz SIP trunk is proven end-to-end.
 - **Vobiz specifics** still to confirm: channel/concurrency limit, codec (Opus vs G.711),
   DTMF method, CDR access. (Termination host/user/pass/trunk id already in `.env`; the
   LiveKit-side outbound trunk is provisioned: `ST_PHpr4adgky26`.)
-- **No git repo yet** — `git init` + push to activate CI. `server/.env.example` has now
-  been **scrubbed** of live LiveKit/Vobiz creds (real values live only in gitignored `.env`).
+- **Git repo live** — initialized + pushed to GitHub `udaydt/vani-ai-phase2` (branch `main`,
+  initial commit `5ac5464`); CI (web build + server smoke + **security** scanning) runs on push.
+  `.env` is gitignored; `*.env.example` are scrubbed (real creds live only in gitignored `.env`).
 - **Postgres/Docker** not installed locally — running on SQLite; switch via `DATABASE_URL`.
 
 ---

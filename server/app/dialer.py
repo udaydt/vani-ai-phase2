@@ -21,6 +21,7 @@ from sqlalchemy import func, select
 from app import abuse
 from app import billing
 from app import calls as calls_svc
+from app import dnc
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.livekit import livekit_configured
@@ -168,6 +169,12 @@ async def _process_campaign(db, campaign: Campaign) -> None:
             from_number, caller_id_id = cid.e164, cid.id
 
     for contact in pending:
+        # Compliance: honor DNC at dial time (a number may have been added after import).
+        if dnc.is_suppressed(db, account.id, contact.e164):
+            contact.status = ContactStatus.SUPPRESSED
+            db.commit()
+            continue
+
         # Abuse controls: skip disallowed countries, stop the tick on account caps.
         ok, reason, code = abuse.dial_allowed(db, account, contact.e164)
         if not ok:

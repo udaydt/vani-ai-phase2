@@ -56,6 +56,7 @@ export default function AgentBuilder() {
   const [systemPrompt, setSystemPrompt] = useState(
     "You are a friendly, concise outbound calling assistant. Keep replies under two sentences and always sound natural."
   );
+  const [recordingDisclosure, setRecordingDisclosure] = useState("");
   const [llmModel, setLlmModel] = useState("gpt-4o");
   const [temperature, setTemperature] = useState(0.6);
   const [stt, setStt] = useState("Deepgram");
@@ -71,6 +72,7 @@ export default function AgentBuilder() {
     setDescription(loaded.description);
     setFirstMessage(loaded.firstMessage);
     setSystemPrompt(loaded.systemPrompt);
+    setRecordingDisclosure(loaded.recordingDisclosure || "");
     setLlmModel(loaded.llmModel);
     setTemperature(loaded.temperature);
     setStt(loaded.sttProvider || "Deepgram");
@@ -89,6 +91,7 @@ export default function AgentBuilder() {
       firstMessage,
       systemPrompt,
       temperature,
+      recordingDisclosure,
     };
     if (id) {
       await userApi.updateAgent(id, { name, config });
@@ -226,6 +229,33 @@ export default function AgentBuilder() {
                 rows={2}
                 className="input-field resize-none"
               />
+            </Field>
+            <Field label="Recording disclosure" className="mt-4">
+              <textarea
+                value={recordingDisclosure}
+                onChange={(e) => setRecordingDisclosure(e.target.value)}
+                rows={2}
+                placeholder="Spoken before the first message on recorded calls. Leave blank to disable."
+                className="input-field resize-none"
+              />
+              <div className="mt-1.5 flex items-center justify-between">
+                <p className="text-xs text-night/50">
+                  Played at call start when the call is recorded — required for compliance.
+                </p>
+                {!recordingDisclosure && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRecordingDisclosure(
+                        "This call is being recorded for quality and training purposes."
+                      )
+                    }
+                    className="text-xs font-medium text-brand-600 hover:text-brand-700"
+                  >
+                    Use recommended
+                  </button>
+                )}
+              </div>
             </Field>
           </div>
 

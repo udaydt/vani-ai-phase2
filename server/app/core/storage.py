@@ -41,3 +41,8 @@ def presign_get(key: str, expires: int = 3600) -> str:
         Params={"Bucket": settings.s3_bucket, "Key": key},
         ExpiresIn=expires,
     )
+
+
+def delete_object(key: str) -> None:
+    """Permanently delete a private object (recording retention / right-to-deletion)."""
+    _client().delete_object(Bucket=settings.s3_bucket, Key=key)

@@ -34,6 +34,7 @@ class AgentRuntimeOut(CamelModel):
     tts_provider: str
     voice: str
     temperature: float
+    recording_disclosure: str = ""
     provider_keys: dict[str, str]
 
 
@@ -70,6 +71,7 @@ def agent_runtime(
             "tts_provider": c.get("tts_provider", "Cartesia"),
             "voice": c.get("voice", ""),
             "temperature": c.get("temperature", 0.6),
+            "recording_disclosure": c.get("recording_disclosure", ""),
             "provider_keys": keys,
         }
     )

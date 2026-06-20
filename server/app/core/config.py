@@ -79,6 +79,20 @@ class Settings(BaseSettings):
     def dialable_country_list(self) -> list[str]:
         return [c.strip() for c in self.dialable_country_codes.split(",") if c.strip()]
 
+    # --- Privacy / data retention (Phase 9). 0 = keep forever / disabled. ---
+    recording_retention_days: int = 0    # delete call recordings older than N days
+    transcript_retention_days: int = 0   # delete transcript segments older than N days
+    pii_redact_after_days: int = 0       # mask to_/from_number on calls older than N days
+    retention_sweep_minutes: int = 60    # how often the retention sweeper runs
+
+    @property
+    def retention_enabled(self) -> bool:
+        return bool(
+            self.recording_retention_days
+            or self.transcript_retention_days
+            or self.pii_redact_after_days
+        )
+
     # --- Billing / metering (Phase 6) ---
     # 1 credit = 1 billable minute of AI calling. cents_per_minute is the blended
     # rate used for the dollar cost shown per call. min_balance_credits gates dialing.

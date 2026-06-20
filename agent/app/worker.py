@@ -126,6 +126,11 @@ async def entrypoint(ctx: JobContext) -> None:
     if is_outbound and call_id:
         await report_event(call_id, status="in-progress", detail="Agent connected", answered=True)
 
+    # Compliance: on recorded outbound calls, disclose recording before anything else.
+    disclosure = (rc.get("recordingDisclosure") or "").strip()
+    if is_outbound and disclosure:
+        await session.say(disclosure, allow_interruptions=False)
+
     first_message = rc.get("firstMessage")
     if first_message:
         await session.say(first_message, allow_interruptions=True)

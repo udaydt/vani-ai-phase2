@@ -366,6 +366,12 @@ class Call(Base, TimestampMixin):
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cost_cents: Mapped[int] = mapped_column(Integer, default=0)
 
+    # Compliance / privacy (Phase 9). consent_disclosed: a recording disclosure was
+    # configured for this recorded call. redacted_at: PII (recording/transcript/number)
+    # erased by retention sweep or an on-demand right-to-deletion request.
+    consent_disclosed: Mapped[bool] = mapped_column(Boolean, default=False)
+    redacted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     events: Mapped[list[CallEvent]] = relationship(
         back_populates="call", cascade="all, delete-orphan"
     )

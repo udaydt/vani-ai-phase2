@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from openai import OpenAI
 from sqlalchemy import select
 
+from app import dnc
 from app.core.config import settings
 from app.core.crypto import decrypt_secret
 from app.core.database import SessionLocal
@@ -166,6 +167,10 @@ def _process_call_sync(call_id: str) -> None:
                     )
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("extractor %s failed for call %s: %s", ex.id, call.id, exc)
+
+        # Compliance: caller opted out -> add to DNC + suppress their pending contacts.
+        if call.disposition == "do_not_call" and call.to_number:
+            dnc.suppress(db, call.account_id, call.to_number, reason="Caller opted out on call")
 
         call.processed_at = _now()
         db.commit()

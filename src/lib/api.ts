@@ -395,6 +395,7 @@ export interface AgentConfig {
   firstMessage: string;
   systemPrompt: string;
   temperature: number;
+  recordingDisclosure: string;
 }
 
 export interface ApiAgent extends AgentConfig {
@@ -440,6 +441,8 @@ export interface CallListItem {
   cost: number;
   recordingStatus: string;
   recordingUrl: string | null;
+  consentDisclosed: boolean;
+  redactedAt: string | null;
   startedAt: string | null;
   endedAt: string | null;
   createdAt: string;
@@ -669,6 +672,9 @@ export const userApi = {
   },
   hangupCall(id: string) {
     return userFetch<CallDetail>(`/api/calls/${id}/hangup`, { method: "POST" });
+  },
+  eraseCall(id: string) {
+    return userFetch<CallDetail>(`/api/calls/${id}/erase`, { method: "POST" });
   },
   getRecordingUrl(id: string) {
     return userFetch<{ status: string; url: string | null }>(`/api/calls/${id}/recording`);

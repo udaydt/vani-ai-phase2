@@ -147,6 +147,8 @@ def call_to_list_item(call: Call, agent_name: str = "") -> CallListItem:
             "cost": call.cost_cents / 100,
             "recording_status": call.recording_status,
             "recording_url": call.recording_url,
+            "consent_disclosed": call.consent_disclosed,
+            "redacted_at": call.redacted_at,
             "started_at": call.started_at,
             "ended_at": call.ended_at,
             "created_at": call.created_at,
@@ -172,6 +174,29 @@ async def place_call(
     On any LiveKit/SIP failure the call is marked failed with the error captured.
     Mirrors the race-safe commit ordering used by the dial endpoint.
     """
+    from app import dnc  # local import avoids an import cycle (dnc -> campaigns)
+
+    # Compliance: honor the workspace DNC list at dial time (last-line defense; the
+    # test endpoint + dialer also pre-check). A suppressed number is recorded as a
+    # canceled, never-dialed call for auditability.
+    if dnc.is_suppressed(db, account.id, to_number):
+        call = Call(
+            account_id=account.id, agent_id=agent.id, caller_id_id=caller_id_id,
+            mode=mode, status=CallStatus.QUEUED, to_number=to_number, from_number=from_number,
+        )
+        db.add(call)
+        db.flush()
+        record_event(db, call, kind="status", status=CallStatus.QUEUED, detail="Call created")
+        apply_status(
+            db, call, CallStatus.CANCELED,
+            detail="Suppressed: number on Do-Not-Call list", ended_reason="dnc-suppressed",
+        )
+        db.commit()
+        db.refresh(call)
+        return call
+
+    # Compliance: a recorded call discloses recording when the agent has disclosure text.
+    will_disclose = bool((agent.draft_config or {}).get("recording_disclosure")) and recording_configured()
     call = Call(
         account_id=account.id,
         agent_id=agent.id,
@@ -182,6 +207,7 @@ async def place_call(
         from_number=from_number,
         livekit_trunk_id=settings.livekit_outbound_trunk_id,
         room_name=f"call-{secrets.token_hex(5)}",
+        consent_disclosed=will_disclose,
     )
     db.add(call)
     db.flush()  # assign call.id before the first event

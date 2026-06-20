@@ -7,6 +7,8 @@ the Vobiz outbound trunk (presenting the chosen Caller ID as the "from").
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from livekit import api as lk
 from livekit.protocol.egress import EgressStatus
@@ -16,6 +18,7 @@ from sqlalchemy.orm import Session
 from app import abuse
 from app import billing
 from app import calls as calls_svc
+from app import dnc
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.livekit import (
@@ -29,7 +32,7 @@ from app.core.livekit import (
 from app.core.storage import presign_get
 from app.campaigns import normalize_e164
 from app.deps import get_current_account, get_current_user
-from app.models import Account, Agent, Call, CallerId, CallMode, CallStatus, User
+from app.models import Account, Agent, Call, CallerId, CallMode, CallStatus, TranscriptSegment, User
 from app.ratelimit import limit_by_account
 from app.schemas import (
     CallDetail,
@@ -143,6 +146,13 @@ async def test_call(
     if not to_number.startswith("+") or not to_number[1:].isdigit():
         raise HTTPException(status_code=400, detail="Number must be E.164, e.g. +919876543210")
 
+    # Compliance: never dial a number on the workspace Do-Not-Call list.
+    if dnc.is_suppressed(db, account.id, to_number):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This number is on your Do-Not-Call list.",
+        )
+
     # Abuse controls: destination allowlist + concurrency / daily caps.
     ok, reason, code = abuse.dial_allowed(db, account, to_number)
     if not ok:
@@ -210,6 +220,35 @@ async def hangup_call(
     calls_svc.apply_status(
         db, call, CallStatus.CANCELED, detail="Ended by user", ended_reason="hung-up"
     )
+    db.commit()
+    db.refresh(call)
+    return calls_svc.call_to_detail(db, call, agent_name)
+
+
+@router.post("/{call_id}/erase", response_model=CallDetail)
+def erase_call(
+    call_id: str,
+    account: Account = Depends(get_current_account),
+    db: Session = Depends(get_db),
+) -> CallDetail:
+    """Right-to-deletion: delete this call's recording + transcript and mask its
+    phone numbers. The call row + metering stay intact; only PII is removed."""
+    from app.retention import erase_recording, redact_number
+
+    call = _owned_call(db, account, call_id)
+    agent_name = ""
+    if call.agent_id:
+        agent = db.get(Agent, call.agent_id)
+        agent_name = agent.name if agent else ""
+
+    erase_recording(call)
+    db.query(TranscriptSegment).filter(TranscriptSegment.call_id == call.id).delete(
+        synchronize_session=False
+    )
+    call.to_number = redact_number(call.to_number)
+    call.from_number = redact_number(call.from_number)
+    call.redacted_at = datetime.now(timezone.utc)
+    calls_svc.record_event(db, call, kind="system", detail="PII erased (right-to-deletion)")
     db.commit()
     db.refresh(call)
     return calls_svc.call_to_detail(db, call, agent_name)

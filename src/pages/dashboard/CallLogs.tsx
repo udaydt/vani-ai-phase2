@@ -17,6 +17,8 @@ import {
   Download,
   Braces,
   Sparkles,
+  ShieldCheck,
+  Trash2,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -254,6 +256,24 @@ function CallDrawer({ callId, onClose }: { callId: string | null; onClose: () =>
   const recStatus = rec?.status ?? call?.recordingStatus ?? "";
   const recUrl = rec?.url ?? null;
 
+  const [erasing, setErasing] = useState(false);
+  async function onErase() {
+    if (!call) return;
+    if (
+      !window.confirm(
+        "Permanently delete this call's recording and transcript, and mask its phone numbers? This cannot be undone."
+      )
+    )
+      return;
+    setErasing(true);
+    try {
+      await userApi.eraseCall(call.id);
+      await refetch();
+    } finally {
+      setErasing(false);
+    }
+  }
+
   return (
     <AnimatePresence>
       {callId && (
@@ -300,6 +320,13 @@ function CallDrawer({ callId, onClose }: { callId: string | null; onClose: () =>
                   <span className="text-sm text-night/60">Agent</span>
                   <span className="text-sm font-semibold text-night">{call.agentName || "—"}</span>
                 </div>
+
+                {(call.consentDisclosed || call.redactedAt) && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {call.consentDisclosed && <Badge tone="success">Recording disclosed</Badge>}
+                    {call.redactedAt && <Badge tone="neutral">PII erased</Badge>}
+                  </div>
+                )}
 
                 {/* Post-call analysis */}
                 {(call.summary || call.sentiment || call.disposition) && (
@@ -450,6 +477,36 @@ function CallDrawer({ callId, onClose }: { callId: string | null; onClose: () =>
                       </div>
                     ))}
                   </div>
+                </div>
+
+                {/* Privacy / right-to-deletion */}
+                <div className="rounded-xl border border-night/[0.07] bg-ink-800 p-4">
+                  <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-night/40">
+                    <ShieldCheck className="h-3.5 w-3.5 text-brand-600" /> Privacy
+                  </p>
+                  {call.redactedAt ? (
+                    <p className="text-sm text-night/55">
+                      Recording, transcript and numbers were erased {timeAgo(call.redactedAt)}.
+                    </p>
+                  ) : (
+                    <>
+                      <p className="mb-2.5 text-sm text-night/55">
+                        Permanently delete this call&rsquo;s recording &amp; transcript and mask its phone numbers.
+                      </p>
+                      <button
+                        onClick={onErase}
+                        disabled={erasing}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-sm font-medium text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
+                      >
+                        {erasing ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
+                        Delete recording &amp; transcript
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             )}

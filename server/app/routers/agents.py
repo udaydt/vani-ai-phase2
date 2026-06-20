@@ -33,6 +33,7 @@ def _agent_out(agent: Agent, version_count: int) -> AgentOut:
             "first_message": c.get("first_message", ""),
             "system_prompt": c.get("system_prompt", ""),
             "temperature": c.get("temperature", 0.6),
+            "recording_disclosure": c.get("recording_disclosure", ""),
         }
     )
 

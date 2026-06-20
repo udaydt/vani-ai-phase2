@@ -276,6 +276,8 @@ class AgentConfig(CamelModel):
     first_message: str = ""
     system_prompt: str = ""
     temperature: float = 0.6
+    # Spoken before the first message on recorded calls (compliance, Phase 9).
+    recording_disclosure: str = ""
 
 
 class AgentCreateIn(CamelModel):
@@ -302,6 +304,7 @@ class AgentOut(CamelModel):
     first_message: str
     system_prompt: str
     temperature: float
+    recording_disclosure: str = ""
     calls: int
     success_rate: int
     avg_duration: int
@@ -352,6 +355,8 @@ class CallListItem(CamelModel):
     cost: float                      # dollars (cost_cents / 100)
     recording_status: str = ""       # ""|recording|completed|failed
     recording_url: str | None = None
+    consent_disclosed: bool = False  # recording disclosure configured (Phase 9)
+    redacted_at: datetime | None = None  # PII erased (retention / right-to-deletion)
     started_at: datetime | None = None
     ended_at: datetime | None = None
     created_at: datetime
