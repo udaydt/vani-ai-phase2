@@ -1,0 +1,90 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+* {
+  border-color: rgba(14, 15, 19, 0.08);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-white text-night/90 font-sans antialiased;
+  background-color: #f4f4f7;
+  background-image: radial-gradient(
+      900px circle at 12% -10%,
+      rgba(245, 166, 35, 0.1),
+      transparent 55%
+    ),
+    radial-gradient(700px circle at 92% 4%, rgba(249, 115, 22, 0.07), transparent 50%);
+  background-attachment: fixed;
+}
+
+/* Thin custom scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(14, 15, 19, 0.14);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 166, 35, 0.55);
+  background-clip: content-box;
+}
+
+::selection {
+  background: rgba(245, 166, 35, 0.28);
+  color: #0e0f13;
+}
+
+@layer components {
+  .glass {
+    @apply bg-white/70 backdrop-blur-xl border border-night/[0.07] shadow-sm;
+  }
+  .glass-strong {
+    @apply bg-white/85 backdrop-blur-2xl border border-night/[0.08] shadow-card;
+  }
+  .text-gradient {
+    @apply bg-brand-gradient bg-clip-text text-transparent;
+    background-size: 200% auto;
+  }
+  .card-surface {
+    @apply rounded-2xl bg-white border border-night/[0.07] shadow-card;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient bg-[length:200%_auto] px-5 py-2.5 text-sm font-semibold text-night shadow-glow transition-all duration-300 hover:bg-[position:100%] active:scale-[0.98];
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-night/[0.12] bg-white px-5 py-2.5 text-sm font-medium text-night/75 transition-all duration-300 hover:bg-night/[0.04] hover:text-night active:scale-[0.98];
+  }
+  .input-field {
+    @apply w-full rounded-xl border border-night/[0.12] bg-white px-4 py-2.5 text-sm text-night placeholder:text-night/[0.35] outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-400/25;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-night/10 bg-night/[0.03] px-3 py-1 text-xs font-medium text-night/70;
+  }
+}
+
+/* Subtle grain overlay */
+.noise::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.018;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}

@@ -1,0 +1,108 @@
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.config import settings
+from app.dialer import start_dialer, stop_dialer
+from app.post_call import start_post_call, stop_post_call
+from app.routers import accounts, admin_ops, auth, overview, plans
+from app.routers import (
+    agents,
+    billing,
+    caller_ids,
+    calls,
+    campaigns,
+    connections,
+    customer_auth,
+    extractors,
+    internal,
+    playground,
+    sip_trunks,
+    webhooks,
+)
+from app.seed import init_db
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Fail closed: refuse to boot in production with insecure default secrets/CORS.
+    problems = settings.validate_production()
+    if problems:
+        raise RuntimeError(
+            "Refusing to start in production - insecure configuration:\n  - "
+            + "\n  - ".join(problems)
+        )
+    # Create tables (and seed demo data when AUTO_SEED is on) at startup.
+    init_db()
+    # Background workers: the power dialer + the post-call intelligence runner.
+    start_dialer()
+    start_post_call()
+    yield
+    await stop_dialer()
+    await stop_post_call()
+
+
+app = FastAPI(
+    title="Vani AI API",
+    version="0.1.0",
+    description="Backend for the Vani AI outbound voice-agent platform.",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """Baseline transport-security response headers (defense-in-depth)."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    if settings.is_production:
+        # Only assert HSTS in prod (it's served over HTTPS there; harmful on http://localhost).
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=63072000; includeSubDomains"
+        )
+    return response
+
+
+@app.get("/api/health", tags=["health"])
+def health() -> dict:
+    return {"status": "ok", "service": "vani-api"}
+
+
+# All admin endpoints live under /api/admin
+admin_router = APIRouter(prefix="/api/admin")
+admin_router.include_router(auth.router)
+admin_router.include_router(accounts.router)
+admin_router.include_router(plans.router)
+admin_router.include_router(overview.router)
+admin_router.include_router(admin_ops.router)
+
+app.include_router(admin_router)
+
+# Customer (user-facing) endpoints live under /api
+user_router = APIRouter(prefix="/api")
+user_router.include_router(customer_auth.router)
+user_router.include_router(agents.router)
+user_router.include_router(connections.router)
+user_router.include_router(sip_trunks.router)
+user_router.include_router(caller_ids.router)
+user_router.include_router(calls.router)
+user_router.include_router(campaigns.router)
+user_router.include_router(campaigns.dnc_router)
+user_router.include_router(extractors.router)
+user_router.include_router(billing.router)
+user_router.include_router(playground.router)
+user_router.include_router(internal.router)
+user_router.include_router(webhooks.router)
+
+app.include_router(user_router)

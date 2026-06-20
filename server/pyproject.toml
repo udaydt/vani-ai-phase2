@@ -1,0 +1,26 @@
+[project]
+name = "vani-api"
+version = "0.1.0"
+description = "Vani AI backend — admin + user API for the outbound voice-agent platform"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "sqlalchemy>=2.0.30",
+    "alembic>=1.13",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "pyjwt>=2.8",
+    "bcrypt>=4.1",
+    "cryptography>=42.0",
+    "python-dotenv>=1.0",
+    "psycopg[binary]>=3.1",
+    "livekit-api>=0.8",
+    "boto3>=1.43.31",
+    "openai>=2.43.0",
+]
+
+# This is an application, not a library — uv installs deps into a venv
+# but does not try to build/install the project itself.
+[tool.uv]
+package = false

@@ -1,0 +1,20 @@
+[project]
+name = "vani-agent"
+version = "0.1.0"
+description = "Vani AI voice agent worker — LiveKit Agents (cascaded STT -> LLM -> TTS)"
+requires-python = ">=3.11"
+# NOTE: scaffold only. Dependencies are finalized and installed in Phase 2
+# (Playground / WebRTC). Versions below are indicative, not yet pinned/installed.
+dependencies = [
+    "livekit-agents",
+    "livekit-plugins-deepgram",
+    "livekit-plugins-openai",
+    "livekit-plugins-cartesia",
+    "livekit-plugins-silero",
+    "python-dotenv>=1.0",
+    "httpx>=0.27",
+    "livekit-plugins-sarvam>=1.6.0",
+]
+
+[tool.uv]
+package = false

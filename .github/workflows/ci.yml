@@ -1,0 +1,36 @@
+name: CI
+
+# Activates once this repo is pushed to GitHub. Runs on every push and PR.
+on:
+  push:
+  pull_request:
+
+jobs:
+  web:
+    name: Web (type-check + build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      # Switch to `npm ci` once package-lock.json is committed.
+      - run: npm install --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  server:
+    name: Server (import smoke + compile)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - run: uv sync
+      - run: uv run python -m compileall app
+      - run: uv run alembic upgrade head   # migrations apply cleanly (SQLite)
+      - run: uv run python -c "import app.main"
