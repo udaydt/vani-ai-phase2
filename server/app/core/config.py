@@ -12,15 +12,15 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # Database — defaults to a local SQLite file so the API runs with no infra.
-    database_url: str = "sqlite:///./vani_dev.db"
+    database_url: str = "sqlite:///./phino_dev.db"
 
     # Tenant DB connection (Phase 9 RLS). Customer requests are served through a
-    # non-owner role (vani_app) so Postgres row-level security actually applies;
+    # non-owner role (phino_app) so Postgres row-level security actually applies;
     # admin/internal/background work uses the owner connection (database_url) which
     # bypasses RLS by design. Empty -> reuse the main connection (dev/SQLite, where
     # RLS is inert). Provision the role with `python -m app.provision_db_role`.
     tenant_database_url: str = ""
-    tenant_db_role: str = "vani_app"
+    tenant_db_role: str = "phino_app"
     tenant_db_password: str = ""
 
     # Auth
@@ -31,9 +31,14 @@ class Settings(BaseSettings):
     # CORS (comma-separated)
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # Beta gating: when set, new signups must supply this exact invite code. Keeps a
+    # public deployment invite-only for internal + selected external testers. Empty =
+    # open signup (dev / full public launch).
+    signup_invite_code: str = ""
+
     # Seed admin + dev convenience
-    seed_admin_name: str = "Vani Admin"
-    seed_admin_email: str = "admin@vani.ai"
+    seed_admin_name: str = "Phino Admin"
+    seed_admin_email: str = "admin@phino.ai"
     seed_admin_password: str = "admin12345"
     auto_seed: bool = True
 
@@ -42,6 +47,33 @@ class Settings(BaseSettings):
 
     # --- Infra (used from later phases; safe defaults for local dev) ---
     redis_url: str = "redis://localhost:6379/0"
+
+    # --- Observability (Phase 10) ---
+    # Structured logging: LOG_FORMAT=json emits one JSON object per line (prod);
+    # LOG_FORMAT=text is the human-readable dev format. LOG_LEVEL is stdlib level name.
+    log_level: str = "INFO"
+    log_format: str = "text"  # text | json
+    # Sentry error tracking — inert unless a DSN is set (optional dep: sentry-sdk).
+    sentry_dsn: str = ""
+    sentry_traces_sample_rate: float = 0.0
+    # OpenTelemetry traces — exported to an OTLP/HTTP collector when the endpoint is
+    # set (optional deps: opentelemetry-*). Empty = tracing disabled.
+    otel_exporter_otlp_endpoint: str = ""
+    otel_service_name: str = "phino-api"
+
+    # --- Dialer backend (Phase 10 scale) ---
+    # "inprocess" = the asyncio loop in app/dialer.py (single instance, dev default).
+    # "arq" = disable the in-process loop; run dedicated workers via app.arq_worker.
+    # A Redis lock (below) makes the in-process loop safe across replicas either way.
+    dialer_backend: str = "inprocess"  # inprocess | arq
+    dialer_lock_ttl: int = 15          # seconds; must exceed the dialer tick interval
+
+    # --- KMS envelope encryption (Phase 10) ---
+    # When set, tenant secrets are encrypted with AWS KMS instead of the local
+    # Fernet key. Existing Fernet ciphertext still decrypts (backwards-compatible);
+    # re-encrypt to KMS with `python -m app.rotate_secrets`. Empty = Fernet (default).
+    kms_key_id: str = ""
+    kms_region: str = ""
 
     # Fernet key(s) for encrypting tenant provider credentials (Connections, Phase 1).
     # Generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
@@ -100,6 +132,20 @@ class Settings(BaseSettings):
     cents_per_minute: int = 8
     min_balance_credits: int = 1
 
+    # --- Payments (Razorpay, Phase 10) ---
+    # Set these to accept real top-up payments. Empty = payments disabled (and the
+    # dev-simulated top-up is only allowed OUTSIDE production). Webhook secret is used
+    # to verify the signature on Razorpay's payment.captured callback.
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
+    # Credits granted per 1 unit of currency paid (e.g. 1 credit per ₹1). Tune to price.
+    credits_per_currency_unit: int = 1
+
+    @property
+    def payments_configured(self) -> bool:
+        return bool(self.razorpay_key_id and self.razorpay_key_secret)
+
     # --- Vobiz SIP trunk (Phase 3+) ---
     vobiz_sip_host: str = ""
     vobiz_sip_username: str = ""
@@ -131,6 +177,15 @@ class Settings(BaseSettings):
     @property
     def recording_configured(self) -> bool:
         return bool(self.s3_bucket and self.s3_access_key and self.s3_secret_key)
+
+    @property
+    def kms_configured(self) -> bool:
+        return bool(self.kms_key_id)
+
+    @property
+    def dialer_inprocess(self) -> bool:
+        """True when the API process should run the in-process dialer loop."""
+        return self.dialer_backend.strip().lower() != "arq"
 
     @property
     def cors_origins_list(self) -> list[str]:

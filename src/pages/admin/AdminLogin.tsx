@@ -10,7 +10,7 @@ import { useAdminAuth } from "@/lib/adminAuth";
 export default function AdminLogin() {
   const { login } = useAdminAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("admin@vani.ai");
+  const [email, setEmail] = useState("admin@phino.ai");
   const [password, setPassword] = useState("admin12345");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -76,7 +76,7 @@ export default function AdminLogin() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="input-field pl-10"
-                  placeholder="admin@vani.ai"
+                  placeholder="admin@phino.ai"
                 />
               </div>
             </div>
@@ -119,7 +119,7 @@ export default function AdminLogin() {
           </form>
 
           <p className="mt-6 rounded-lg bg-night/[0.03] px-3 py-2 text-center text-xs text-night/45">
-            Demo · admin@vani.ai / admin12345
+            Demo · admin@phino.ai / admin12345
           </p>
         </motion.div>
       </div>

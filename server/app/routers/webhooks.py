@@ -26,7 +26,7 @@ from app.core.database import get_privileged_db as get_db  # webhooks: cross-ten
 from app.models import Call, CallStatus
 
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
-logger = logging.getLogger("vani.webhooks")
+logger = logging.getLogger("phino.webhooks")
 
 
 def _is_sip(participant: ParticipantInfo | None) -> bool:

@@ -11,6 +11,8 @@ Callers commit the surrounding transaction.
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -22,6 +24,7 @@ from app.models import (
     CreditKind,
     CreditTransaction,
     Invoice,
+    InvoiceStatus,
     Plan,
 )
 from app.schemas import (
@@ -29,9 +32,13 @@ from app.schemas import (
     AccountListItem,
     CreditsOut,
     CreditTransactionOut,
+    CustomerOverviewOut,
+    DayVolumePoint,
     InvoiceOut,
+    MonthPoint,
     OverviewStats,
     PlanOut,
+    SentimentSplitOut,
 )
 
 
@@ -324,3 +331,117 @@ def overview_stats(db: Session) -> OverviewStats:
             "credits_consumed": int(credits_consumed),
         }
     )
+
+
+# --------------------------------------------------------------------------- #
+# Overview aggregates (customer dashboard home + admin platform charts)
+# --------------------------------------------------------------------------- #
+
+def _as_utc(dt: datetime | None) -> datetime | None:
+    """SQLite hands back naive datetimes; Postgres returns tz-aware. Normalize."""
+    if dt is not None and dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def customer_overview(db: Session, account_id: str) -> CustomerOverviewOut:
+    """Per-workspace KPIs for the dashboard home: last 7 days vs the 7 before."""
+    now = datetime.now(timezone.utc)
+    week_ago = now - timedelta(days=7)
+    two_weeks_ago = now - timedelta(days=14)
+
+    rows = db.execute(
+        select(
+            Call.created_at, Call.started_at, Call.duration_seconds,
+            Call.cost_cents, Call.sentiment,
+        ).where(Call.account_id == account_id, Call.created_at >= two_weeks_ago)
+    ).all()
+
+    def _bucket(window: list) -> dict:
+        calls = len(window)
+        connected = sum(1 for r in window if r.started_at is not None or r.duration_seconds > 0)
+        durations = [r.duration_seconds for r in window if r.duration_seconds > 0]
+        return {
+            "calls": calls,
+            "connect_rate": round(connected / calls * 100, 1) if calls else 0.0,
+            "avg_minutes": round(sum(durations) / len(durations) / 60, 1) if durations else 0.0,
+            "spend": round(sum(r.cost_cents for r in window) / 100, 2),
+        }
+
+    current = [r for r in rows if _as_utc(r.created_at) >= week_ago]
+    previous = [r for r in rows if _as_utc(r.created_at) < week_ago]
+    cur, prev = _bucket(current), _bucket(previous)
+
+    # Daily dialed-vs-connected series, oldest day first.
+    volume: list[DayVolumePoint] = []
+    for i in range(6, -1, -1):
+        day = (now - timedelta(days=i)).date()
+        day_rows = [r for r in current if _as_utc(r.created_at).date() == day]
+        volume.append(DayVolumePoint(
+            day=day.strftime("%a"),
+            calls=len(day_rows),
+            connected=sum(1 for r in day_rows if r.started_at is not None or r.duration_seconds > 0),
+        ))
+
+    sentiment = SentimentSplitOut(
+        positive=sum(1 for r in current if r.sentiment == "positive"),
+        neutral=sum(1 for r in current if r.sentiment == "neutral"),
+        negative=sum(1 for r in current if r.sentiment == "negative"),
+    )
+
+    return CustomerOverviewOut(
+        calls_placed=cur["calls"],
+        calls_placed_prev=prev["calls"],
+        connect_rate=cur["connect_rate"],
+        connect_rate_prev=prev["connect_rate"],
+        avg_duration_minutes=cur["avg_minutes"],
+        avg_duration_minutes_prev=prev["avg_minutes"],
+        spend=cur["spend"],
+        spend_prev=prev["spend"],
+        volume=volume,
+        sentiment=sentiment,
+    )
+
+
+def platform_month_series(db: Session, months: int = 6) -> list[MonthPoint]:
+    """Cross-tenant monthly history: paid-invoice revenue + call minutes."""
+    now = datetime.now(timezone.utc)
+    # First day of the oldest month in the window.
+    year, month = now.year, now.month
+    for _ in range(months - 1):
+        month -= 1
+        if month == 0:
+            year, month = year - 1, 12
+    window_start = datetime(year, month, 1, tzinfo=timezone.utc)
+
+    revenue_cents: dict[tuple[int, int], int] = {}
+    for issued_at, amount_cents in db.execute(
+        select(Invoice.issued_at, Invoice.amount_cents).where(
+            Invoice.status == InvoiceStatus.PAID, Invoice.issued_at >= window_start
+        )
+    ).all():
+        issued_at = _as_utc(issued_at)
+        key = (issued_at.year, issued_at.month)
+        revenue_cents[key] = revenue_cents.get(key, 0) + amount_cents
+
+    minute_seconds: dict[tuple[int, int], int] = {}
+    for created_at, duration in db.execute(
+        select(Call.created_at, Call.duration_seconds).where(Call.created_at >= window_start)
+    ).all():
+        created_at = _as_utc(created_at)
+        key = (created_at.year, created_at.month)
+        minute_seconds[key] = minute_seconds.get(key, 0) + (duration or 0)
+
+    points: list[MonthPoint] = []
+    year, month = window_start.year, window_start.month
+    for _ in range(months):
+        key = (year, month)
+        points.append(MonthPoint(
+            month=datetime(year, month, 1).strftime("%b"),
+            revenue=round(revenue_cents.get(key, 0) / 100, 2),
+            minutes=round(minute_seconds.get(key, 0) / 60),
+        ))
+        month += 1
+        if month == 13:
+            year, month = year + 1, 1
+    return points

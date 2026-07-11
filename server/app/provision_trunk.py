@@ -40,7 +40,7 @@ async def _main() -> None:
 
         trunk_id = await create_outbound_trunk(
             client,
-            name="Vani Vobiz Outbound",
+            name="Phino Vobiz Outbound",
             address=address,
             auth_username=username,
             auth_password=settings.vobiz_sip_password,

@@ -1,25 +1,25 @@
-# Local development infrastructure for Vani AI.
+# Local development infrastructure for Phino AI.
 # Requires Docker (not installed on the current dev machine — install Docker
 # Desktop to use this, or point DATABASE_URL/REDIS_URL at managed services).
 #
 #   docker compose up -d
 #   # then in server/.env:
-#   #   DATABASE_URL=postgresql://vani:vani@localhost:5432/vani
+#   #   DATABASE_URL=postgresql://phino:phino@localhost:5432/phino
 #   #   REDIS_URL=redis://localhost:6379/0
 
 services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: vani
-      POSTGRES_PASSWORD: vani
-      POSTGRES_DB: vani
+      POSTGRES_USER: phino
+      POSTGRES_PASSWORD: phino
+      POSTGRES_DB: phino
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U vani -d vani"]
+      test: ["CMD-SHELL", "pg_isready -U phino -d phino"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -55,7 +55,7 @@ services:
     entrypoint: >
       /bin/sh -c "
       until (/usr/bin/mc alias set local http://minio:9000 minioadmin minioadmin) do echo 'waiting for minio'; sleep 2; done;
-      /usr/bin/mc mb -p local/vani-recordings;
+      /usr/bin/mc mb -p local/phino-recordings;
       exit 0;
       "
 

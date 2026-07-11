@@ -17,8 +17,7 @@ import { Badge } from "@/components/ui/Badge";
 import { StaggerGroup, StaggerItem } from "@/components/shared/AnimatedSection";
 import { useApi } from "@/hooks/useApi";
 import { adminApi } from "@/lib/api";
-import { platformRevenueSeries } from "@/lib/mockData";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatNumber } from "@/lib/utils";
 
 const SERVICE_LABELS: Record<string, string> = {
   livekit: "LiveKit (media/SIP)",
@@ -31,6 +30,7 @@ export default function AdminOverview() {
   const { data: stats } = useApi(() => adminApi.overview(), []);
   const { data: accounts } = useApi(() => adminApi.listAccounts({ pageSize: 50 }), []);
   const { data: health } = useApi(() => adminApi.platformHealth(), []);
+  const { data: series } = useApi(() => adminApi.overviewSeries(6), []);
 
   const topTenants = (accounts?.items ?? [])
     .slice()
@@ -53,7 +53,7 @@ export default function AdminOverview() {
     <div>
       <PageHeader
         title="Platform Overview"
-        subtitle="Vani AI — system-wide health, usage and revenue."
+        subtitle="Phino AI — system-wide health, usage and revenue."
         actions={<Badge tone={allOk ? "success" : "warning"} dot>{allOk ? "All systems operational" : "Degraded"}</Badge>}
       />
 
@@ -66,7 +66,7 @@ export default function AdminOverview() {
       </StaggerGroup>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-3">
-        {/* Revenue bar chart (illustrative series) */}
+        {/* Revenue bar chart — paid invoices per month */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
@@ -74,9 +74,9 @@ export default function AdminOverview() {
           className="card-surface p-6 lg:col-span-2"
         >
           <h3 className="font-display text-lg font-semibold text-night">Revenue trend</h3>
-          <p className="text-sm text-night/45">Monthly recurring revenue (USD)</p>
+          <p className="text-sm text-night/45">Paid invoices per month (USD)</p>
           <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={platformRevenueSeries} margin={{ left: -10, right: 8, top: 16 }}>
+            <BarChart data={series ?? []} margin={{ left: -10, right: 8, top: 16 }}>
               <defs>
                 <linearGradient id="bar-rev" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="#f97316" />
@@ -85,11 +85,11 @@ export default function AdminOverview() {
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(20,20,26,0.08)" vertical={false} />
               <XAxis dataKey="month" stroke="rgba(20,20,26,0.45)" fontSize={12} tickLine={false} axisLine={false} />
-              <YAxis stroke="rgba(20,20,26,0.45)" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(v) => `$${v / 1000}k`} />
+              <YAxis stroke="rgba(20,20,26,0.45)" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(v) => `$${formatNumber(v)}`} />
               <Tooltip
                 cursor={{ fill: "rgba(255,255,255,0.04)" }}
                 contentStyle={{ background: "rgba(255,255,255,0.98)", border: "1px solid rgba(0,0,0,0.08)", borderRadius: 12, color: "#0e0f13" }}
-                formatter={(v: number) => [formatCurrency(v), "MRR"]}
+                formatter={(v: number) => [formatCurrency(v), "Revenue"]}
               />
               <Bar dataKey="revenue" fill="url(#bar-rev)" radius={[6, 6, 0, 0]} maxBarSize={42} />
             </BarChart>
@@ -125,7 +125,7 @@ export default function AdminOverview() {
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-3">
-        {/* Usage line (illustrative series) */}
+        {/* Usage line — real call minutes per month */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
@@ -135,10 +135,10 @@ export default function AdminOverview() {
           <h3 className="font-display text-lg font-semibold text-night">Minutes processed</h3>
           <p className="text-sm text-night/45">Across all tenants</p>
           <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={platformRevenueSeries} margin={{ left: -10, right: 8, top: 16 }}>
+            <LineChart data={series ?? []} margin={{ left: -10, right: 8, top: 16 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(20,20,26,0.08)" vertical={false} />
               <XAxis dataKey="month" stroke="rgba(20,20,26,0.45)" fontSize={12} tickLine={false} axisLine={false} />
-              <YAxis stroke="rgba(20,20,26,0.45)" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(v) => `${v / 1_000_000}M`} />
+              <YAxis stroke="rgba(20,20,26,0.45)" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} tickFormatter={(v) => formatNumber(v)} />
               <Tooltip contentStyle={{ background: "rgba(255,255,255,0.98)", border: "1px solid rgba(0,0,0,0.08)", borderRadius: 12, color: "#0e0f13" }} />
               <Line type="monotone" dataKey="minutes" stroke="#fb923c" strokeWidth={2.5} dot={{ r: 3, fill: "#fb923c" }} />
             </LineChart>
@@ -173,10 +173,20 @@ export default function AdminOverview() {
         </motion.div>
       </div>
 
-      <div className="mt-5 flex items-center gap-3 rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.06] p-4 text-sm text-emerald-700">
-        <ShieldCheck className="h-5 w-5" />
-        No incidents in the last 30 days · 99.98% platform uptime
-      </div>
+      {health && (
+        <div
+          className={
+            "mt-5 flex items-center gap-3 rounded-2xl border p-4 text-sm " +
+            (allOk
+              ? "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-700"
+              : "border-amber-500/20 bg-amber-500/[0.06] text-amber-700")
+          }
+        >
+          <ShieldCheck className="h-5 w-5" />
+          {allOk ? "All core services configured" : "Some core services are not configured"} ·{" "}
+          {health.activeCalls} live call{health.activeCalls === 1 ? "" : "s"} · {health.callsToday} calls today
+        </div>
+      )}
     </div>
   );
 }

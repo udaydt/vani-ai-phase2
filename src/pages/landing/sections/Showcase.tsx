@@ -58,7 +58,7 @@ export function Showcase() {
               <span className="h-3 w-3 rounded-full bg-amber-400/80" />
               <span className="h-3 w-3 rounded-full bg-emerald-400/80" />
               <span className="ml-4 hidden rounded-md bg-white px-3 py-1 font-mono text-[11px] text-night/45 sm:block">
-                app.vani.ai/outreach/q2-revival
+                app.phino.ai/outreach/q2-revival
               </span>
               <span className="ml-auto flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-600">
                 <motion.span

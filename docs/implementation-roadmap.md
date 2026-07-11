@@ -1,6 +1,6 @@
-# Vani AI — Production Implementation Roadmap
+# Phino AI — Production Implementation Roadmap
 
-> The master plan to take Vani AI from its current state (polished frontend + admin backend)
+> The master plan to take Phino AI from its current state (polished frontend + admin backend)
 > to a **production-ready outbound voice-AI calling platform**. India-first.
 > Voice-calling internals are detailed in [voice-calling-plan.md](./voice-calling-plan.md);
 > this doc sequences **everything** into phases. Planning only — build begins on per-phase approval.

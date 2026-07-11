@@ -1,5 +1,5 @@
 /**
- * Typed client for the Vani AI backend (FastAPI).
+ * Typed client for the Phino AI backend (FastAPI).
  * Responses are camelCase and line up with these interfaces 1:1.
  */
 
@@ -9,7 +9,7 @@ const API_BASE =
     ""
   );
 
-const TOKEN_KEY = "vani_admin_token";
+const TOKEN_KEY = "phino_admin_token";
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -59,7 +59,13 @@ async function apiFetch<T>(path: string, opts: RequestOpts = {}): Promise<T> {
     let detail: string = res.statusText;
     try {
       const data = await res.json();
-      if (typeof data?.detail === "string") detail = data.detail;
+      if (typeof data?.detail === "string") {
+        detail = data.detail;
+      } else if (Array.isArray(data?.detail) && data.detail.length) {
+        // FastAPI validation errors (422) come as a list — surface the first message.
+        const first = data.detail[0];
+        if (typeof first?.msg === "string") detail = first.msg.replace(/^Value error,\s*/, "");
+      }
     } catch {
       /* non-JSON error body */
     }
@@ -201,6 +207,49 @@ export interface Page<T> {
   pageSize: number;
 }
 
+export interface MonthPoint {
+  month: string;
+  revenue: number; // dollars — paid invoices issued that month
+  minutes: number; // call minutes processed that month
+}
+
+export interface AdminAgentItem {
+  id: string;
+  accountId: string;
+  company: string;
+  name: string;
+  status: string;
+  sttProvider: string;
+  llmModel: string;
+  ttsProvider: string;
+  calls: number;
+  successRate: number;
+  createdAt: string;
+}
+
+export interface AdminCampaignItem {
+  id: string;
+  accountId: string;
+  company: string;
+  name: string;
+  agentName: string;
+  status: string;
+  totalContacts: number;
+  dialed: number;
+  connected: number;
+  createdAt: string;
+}
+
+export interface AdminInvoiceItem {
+  id: string;
+  number: string;
+  company: string;
+  amount: number; // dollars
+  status: string;
+  periodLabel: string;
+  issuedAt: string;
+}
+
 // --- admin API surface ---
 
 export const adminApi = {
@@ -216,6 +265,27 @@ export const adminApi = {
   },
   overview() {
     return apiFetch<OverviewStats>("/api/admin/overview");
+  },
+  overviewSeries(months: number = 6) {
+    return apiFetch<MonthPoint[]>(`/api/admin/overview/series?months=${months}`);
+  },
+  listAllAgents(params: { page?: number; pageSize?: number } = {}) {
+    const qs = new URLSearchParams();
+    qs.set("page", String(params.page ?? 1));
+    qs.set("pageSize", String(params.pageSize ?? 50));
+    return apiFetch<Page<AdminAgentItem>>(`/api/admin/agents?${qs.toString()}`);
+  },
+  listAllCampaigns(params: { page?: number; pageSize?: number } = {}) {
+    const qs = new URLSearchParams();
+    qs.set("page", String(params.page ?? 1));
+    qs.set("pageSize", String(params.pageSize ?? 50));
+    return apiFetch<Page<AdminCampaignItem>>(`/api/admin/campaigns?${qs.toString()}`);
+  },
+  listInvoices(params: { page?: number; pageSize?: number } = {}) {
+    const qs = new URLSearchParams();
+    qs.set("page", String(params.page ?? 1));
+    qs.set("pageSize", String(params.pageSize ?? 25));
+    return apiFetch<Page<AdminInvoiceItem>>(`/api/admin/invoices?${qs.toString()}`);
   },
   listAccounts(params: { status?: string; q?: string; page?: number; pageSize?: number } = {}) {
     const qs = new URLSearchParams();
@@ -278,7 +348,7 @@ export const adminApi = {
 // Customer (user-facing) API — separate token from admin.
 // =========================================================================== //
 
-const USER_TOKEN_KEY = "vani_user_token";
+const USER_TOKEN_KEY = "phino_user_token";
 
 export function getUserToken(): string | null {
   return localStorage.getItem(USER_TOKEN_KEY);
@@ -311,7 +381,13 @@ async function userFetch<T>(path: string, opts: RequestOpts = {}): Promise<T> {
     let detail: string = res.statusText;
     try {
       const data = await res.json();
-      if (typeof data?.detail === "string") detail = data.detail;
+      if (typeof data?.detail === "string") {
+        detail = data.detail;
+      } else if (Array.isArray(data?.detail) && data.detail.length) {
+        // FastAPI validation errors (422) come as a list — surface the first message.
+        const first = data.detail[0];
+        if (typeof first?.msg === "string") detail = first.msg.replace(/^Value error,\s*/, "");
+      }
     } catch {
       /* non-JSON */
     }
@@ -576,12 +652,50 @@ export interface BillingSummary {
   centsPerMinute: number;
   lowBalance: boolean;
   recentDebits: number;
+  paymentsEnabled: boolean;
+  devTopupEnabled: boolean;
   transactions: BillingTxn[];
 }
 
+// --- customer overview (dashboard home) ---
+
+export interface DayVolumePoint {
+  day: string;
+  calls: number;
+  connected: number;
+}
+
+export interface SentimentSplit {
+  positive: number;
+  neutral: number;
+  negative: number;
+}
+
+export interface CustomerOverview {
+  callsPlaced: number;
+  callsPlacedPrev: number;
+  connectRate: number; // percent 0-100
+  connectRatePrev: number;
+  avgDurationMinutes: number;
+  avgDurationMinutesPrev: number;
+  spend: number; // dollars
+  spendPrev: number;
+  volume: DayVolumePoint[]; // last 7 days, oldest first
+  sentiment: SentimentSplit; // counts across the window
+}
+
 export const userApi = {
-  signup(body: { company: string; name: string; email: string; password: string }) {
+  signup(body: { company: string; name: string; email: string; password: string; inviteCode?: string }) {
     return userFetch<AuthResponse>("/api/auth/signup", { method: "POST", body, auth: false });
+  },
+  createOrder(credits: number) {
+    return userFetch<{ orderId: string; amount: number; currency: string; keyId: string; credits: number }>(
+      "/api/billing/order",
+      { method: "POST", body: { credits } }
+    );
+  },
+  overview() {
+    return userFetch<CustomerOverview>("/api/overview");
   },
   login(email: string, password: string) {
     return userFetch<AuthResponse>("/api/auth/login", {

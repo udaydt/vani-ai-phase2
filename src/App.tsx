@@ -2,6 +2,7 @@ import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 
 import LandingPage from "@/pages/landing/LandingPage";
 import LoginPage from "@/pages/auth/LoginPage";
+import NotFound from "@/pages/NotFound";
 
 import DashboardLayout from "@/pages/dashboard/DashboardLayout";
 import Overview from "@/pages/dashboard/Overview";
@@ -63,6 +64,7 @@ export default function App() {
             <Route path="extractors" element={<Extractors />} />
             <Route path="connections" element={<Connections />} />
             <Route path="settings" element={<Settings />} />
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Route>
 
           <Route path="/admin/login" element={<AdminLogin />} />
@@ -84,7 +86,10 @@ export default function App() {
             <Route path="campaigns" element={<AdminCampaigns />} />
             <Route path="providers" element={<AdminProviders />} />
             <Route path="billing" element={<AdminBilling />} />
+            <Route path="*" element={<Navigate to="/admin" replace />} />
           </Route>
+
+          <Route path="*" element={<NotFound />} />
       </Routes>
     </AdminAuthProvider>
     </UserAuthProvider>

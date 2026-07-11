@@ -1,10 +1,10 @@
 # Local infrastructure
 
-Local stand-ins for the managed services Vani AI uses in production.
+Local stand-ins for the managed services Phino AI uses in production.
 
 | Service | Local (docker-compose) | Production |
 |---|---|---|
-| Postgres | `localhost:5432` (vani/vani) | Managed Postgres (HA) |
+| Postgres | `localhost:5432` (phino/phino) | Managed Postgres (HA) |
 | Redis | `localhost:6379` | Managed Redis |
 | Object storage | MinIO `localhost:9000` (console `:9001`) | AWS S3 / Cloudflare R2 |
 
@@ -23,10 +23,10 @@ docker compose down         # stop (add -v to wipe volumes)
 Then set in `server/.env`:
 
 ```
-DATABASE_URL=postgresql://vani:vani@localhost:5432/vani
+DATABASE_URL=postgresql://phino:phino@localhost:5432/phino
 REDIS_URL=redis://localhost:6379/0
 S3_ENDPOINT_URL=http://localhost:9000
-S3_BUCKET=vani-recordings
+S3_BUCKET=phino-recordings
 S3_ACCESS_KEY=minioadmin
 S3_SECRET_KEY=minioadmin
 ```

@@ -56,9 +56,9 @@ def get_current_user(
     # currently-open transaction immediately. No-op on SQLite (RLS inert there).
     account_id = payload.get("account_id")
     if account_id:
-        db.info["vani_account_id"] = account_id
+        db.info["phino_account_id"] = account_id
         if db.get_bind().dialect.name == "postgresql":
-            db.execute(text("SELECT set_config('app.vani_account_id', :v, true)"), {"v": account_id})
+            db.execute(text("SELECT set_config('app.phino_account_id', :v, true)"), {"v": account_id})
 
     user = db.get(User, payload.get("sub"))
     if user is None or not user.is_active:

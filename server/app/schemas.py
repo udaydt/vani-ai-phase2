@@ -141,6 +141,50 @@ class OverviewStats(CamelModel):
     credits_consumed: int = 0
 
 
+class MonthPoint(CamelModel):
+    """One month of platform history (revenue from paid invoices, call minutes)."""
+    month: str      # short label, e.g. "Feb"
+    revenue: float  # dollars — paid invoices issued that month
+    minutes: int    # call minutes processed that month
+
+
+class AdminAgentItem(CamelModel):
+    id: str
+    account_id: str
+    company: str
+    name: str
+    status: str
+    stt_provider: str
+    llm_model: str
+    tts_provider: str
+    calls: int
+    success_rate: int
+    created_at: datetime
+
+
+class AdminCampaignItem(CamelModel):
+    id: str
+    account_id: str
+    company: str
+    name: str
+    agent_name: str
+    status: str
+    total_contacts: int
+    dialed: int
+    connected: int
+    created_at: datetime
+
+
+class AdminInvoiceItem(CamelModel):
+    id: str
+    number: str
+    company: str
+    amount: float   # dollars
+    status: str
+    period_label: str
+    issued_at: datetime
+
+
 # --- generic pagination ---
 
 T = TypeVar("T")
@@ -162,6 +206,7 @@ class SignupIn(CamelModel):
     name: str
     email: str
     password: str
+    invite_code: str = ""   # required only when SIGNUP_INVITE_CODE is set (beta gating)
 
     @field_validator("password")
     @classmethod
@@ -536,6 +581,8 @@ class BillingSummaryOut(CamelModel):
     cents_per_minute: int
     low_balance: bool
     recent_debits: int
+    payments_enabled: bool = False   # real Razorpay checkout available
+    dev_topup_enabled: bool = False  # free dev top-up allowed (non-production)
     transactions: list[BillingTxnOut]
 
 
@@ -606,6 +653,38 @@ class PlatformHealthOut(CamelModel):
     calls_today: int
     total_minutes: int
     credits_outstanding: int
+
+
+# --- customer overview (dashboard home) ---
+
+class DayVolumePoint(CamelModel):
+    day: str        # short weekday label, e.g. "Mon"
+    calls: int
+    connected: int
+
+
+class SentimentSplitOut(CamelModel):
+    positive: int
+    neutral: int
+    negative: int
+
+
+class CustomerOverviewOut(CamelModel):
+    """Real per-workspace KPIs for the dashboard home page.
+
+    `*_prev` fields cover the 7 days before the current 7-day window so the
+    frontend can show week-over-week deltas.
+    """
+    calls_placed: int
+    calls_placed_prev: int
+    connect_rate: float              # percent 0-100
+    connect_rate_prev: float
+    avg_duration_minutes: float
+    avg_duration_minutes_prev: float
+    spend: float                     # dollars
+    spend_prev: float
+    volume: list[DayVolumePoint]     # last 7 days, oldest first
+    sentiment: SentimentSplitOut     # counts across the current window
 
 
 # CallDetail forward-references CapturedDataOut (defined above) — resolve it now.

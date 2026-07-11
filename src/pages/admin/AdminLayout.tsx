@@ -72,7 +72,7 @@ export default function AdminLayout() {
         email: admin?.email ?? "",
         role: admin ? roleLabel[admin.role] ?? "Admin" : "Admin",
       }}
-      workspace={{ name: "Vani AI HQ", plan: "Internal" }}
+      workspace={{ name: "Phino AI HQ", plan: "Internal" }}
       footer={<StatusCard />}
       onSignOut={() => {
         logout();

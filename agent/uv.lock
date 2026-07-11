@@ -1965,7 +1965,7 @@ wheels = [
 ]
 
 [[package]]
-name = "vani-agent"
+name = "phino-agent"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

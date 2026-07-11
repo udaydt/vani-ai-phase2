@@ -3,10 +3,10 @@
 Recreates every ``tenant_isolation`` policy to add a ``WITH CHECK`` clause (so an
 INSERT/UPDATE cannot smuggle a row into another tenant) alongside the existing
 ``USING`` visibility filter. Both sides key on the per-request session GUC
-``app.vani_account_id`` (set in app/deps.py for customer requests).
+``app.phino_account_id`` (set in app/deps.py for customer requests).
 
 Postgres-only — a no-op on SQLite (dev). The non-owner application role that these
-policies actually constrain (``vani_app``) is created out-of-band by
+policies actually constrain (``phino_app``) is created out-of-band by
 ``python -m app.provision_db_role`` (role + grants are environment/credential
 specific, not schema). The owner role used by admin/internal/background code keeps
 bypassing RLS (these policies are not FORCEd), which is the intended cross-tenant
@@ -25,7 +25,7 @@ down_revision: Union[str, None] = "e6c3ec43a65a"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-GUC = "app.vani_account_id"
+GUC = "app.phino_account_id"
 
 # Every account-scoped table (the union of all prior RLS migrations). The accounts
 # table is handled separately (it keys on its own id, not account_id).

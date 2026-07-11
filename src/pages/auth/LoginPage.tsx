@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowRight, Mail, Lock, ArrowLeft, Building2, User, Loader2 } from "lucide-react";
+import { ArrowRight, Mail, Lock, ArrowLeft, Building2, User, Loader2, KeyRound } from "lucide-react";
 import { Logo } from "@/components/shared/Logo";
 import { GradientOrb } from "@/components/shared/GradientOrb";
 import { VoiceWave } from "@/components/shared/VoiceWave";
@@ -17,6 +17,7 @@ export default function LoginPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -26,7 +27,13 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       if (mode === "signup") {
-        await signup({ company: company.trim(), name: name.trim(), email: email.trim(), password });
+        await signup({
+          company: company.trim(),
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          inviteCode: inviteCode.trim() || undefined,
+        });
       } else {
         await login(email.trim(), password);
       }
@@ -61,7 +68,7 @@ export default function LoginPage() {
               </p>
             </div>
             <p className="text-sm text-night/40">
-              “Vani AI replaced an entire SDR shift in two weeks.”
+              “Phino AI replaced an entire SDR shift in two weeks.”
             </p>
           </div>
         </div>
@@ -89,7 +96,7 @@ export default function LoginPage() {
             </h1>
             <p className="mt-2 text-sm text-night/50">
               {mode === "signin"
-                ? "Sign in to your Vani AI workspace."
+                ? "Sign in to your Phino AI workspace."
                 : "Start building voice agents in minutes."}
             </p>
 
@@ -145,13 +152,36 @@ export default function LoginPage() {
                   <input
                     type="password"
                     required
+                    minLength={mode === "signup" ? 10 : undefined}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="input-field pl-10"
                     placeholder="••••••••"
                   />
                 </div>
+                {mode === "signup" && (
+                  <p className="mt-1.5 text-xs text-night/40">
+                    At least 10 characters, not all numbers.
+                  </p>
+                )}
               </div>
+
+              {mode === "signup" && (
+                <div>
+                  <label className="mb-1.5 block text-sm text-night/60">
+                    Invite code <span className="text-night/35">(beta)</span>
+                  </label>
+                  <div className="relative">
+                    <KeyRound className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-night/30" />
+                    <input
+                      value={inviteCode}
+                      onChange={(e) => setInviteCode(e.target.value)}
+                      className="input-field pl-10"
+                      placeholder="Enter your beta invite code"
+                    />
+                  </div>
+                </div>
+              )}
 
               {error && (
                 <motion.p
@@ -178,7 +208,7 @@ export default function LoginPage() {
             </form>
 
             <p className="mt-8 text-center text-sm text-night/45">
-              {mode === "signin" ? "New to Vani AI? " : "Already have an account? "}
+              {mode === "signin" ? "New to Phino AI? " : "Already have an account? "}
               <button
                 onClick={() => {
                   setMode(mode === "signin" ? "signup" : "signin");

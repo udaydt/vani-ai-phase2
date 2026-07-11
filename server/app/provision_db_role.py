@@ -10,7 +10,7 @@ row-level security actually applies. Run once per environment after
 
 Then point the API's tenant connection at it:
 
-    TENANT_DATABASE_URL=postgresql://vani_app:<pw>@host:5432/dbname
+    TENANT_DATABASE_URL=postgresql://phino_app:<pw>@host:5432/dbname
 
 No-op on SQLite (RLS is a Postgres concept).
 """

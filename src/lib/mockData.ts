@@ -76,7 +76,7 @@ export const agents: Agent[] = [
     sttProvider: "Deepgram · nova-2-phonecall",
     llmModel: "gpt-4o",
     firstMessage:
-      "Hi, this is Riya from Vani AI. Is this a good time to talk for a quick minute?",
+      "Hi, this is Riya from Phino AI. Is this a good time to talk for a quick minute?",
     systemPrompt:
       "You are Riya, a friendly sales development rep. Qualify the lead using BANT, keep replies under 2 sentences, and book a demo if there is interest.",
     temperature: 0.6,
@@ -97,7 +97,7 @@ export const agents: Agent[] = [
     sttProvider: "Saamvad (Sarvam) · saamvad-hi",
     llmModel: "gpt-4o-mini",
     firstMessage:
-      "Namaste, main Vani AI se Arjun bol raha hoon. Kya aapke paas do minute hain?",
+      "Namaste, main Phino AI se Arjun bol raha hoon. Kya aapke paas do minute hain?",
     systemPrompt:
       "You are Arjun, a respectful collections agent. Remind the customer about a pending payment, offer to share a payment link, never be aggressive.",
     temperature: 0.4,

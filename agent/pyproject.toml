@@ -1,7 +1,7 @@
 [project]
-name = "vani-agent"
+name = "phino-agent"
 version = "0.1.0"
-description = "Vani AI voice agent worker — LiveKit Agents (cascaded STT -> LLM -> TTS)"
+description = "Phino AI voice agent worker — LiveKit Agents (cascaded STT -> LLM -> TTS)"
 requires-python = ">=3.11"
 # NOTE: scaffold only. Dependencies are finalized and installed in Phase 2
 # (Playground / WebRTC). Versions below are indicative, not yet pinned/installed.

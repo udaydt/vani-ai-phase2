@@ -2,7 +2,7 @@
 
 Defense-in-depth tenant isolation. Each tenant table gets RLS enabled and a
 policy that only exposes rows whose account matches the per-request session GUC
-`app.vani_account_id` (set by the API in app/deps.py on Postgres).
+`app.phino_account_id` (set by the API in app/deps.py on Postgres).
 
 Postgres-only — a no-op on SQLite (dev). Table owners bypass RLS unless FORCE is
 set, so this is safe to enable even before the app role is locked down; full
@@ -33,7 +33,7 @@ ACCOUNT_SCOPED = [
     "invoices",
 ]
 # The accounts table is the tenant root — scoped by its own id.
-GUC = "app.vani_account_id"
+GUC = "app.phino_account_id"
 
 
 def upgrade() -> None:

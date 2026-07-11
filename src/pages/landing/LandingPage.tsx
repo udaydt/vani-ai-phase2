@@ -26,7 +26,7 @@ function ScrollProgress() {
 
 export default function LandingPage() {
   useEffect(() => {
-    document.title = "Vani AI — AI Voice Agents That Win You Customers";
+    document.title = "Phino AI — AI Voice Agents That Win You Customers";
   }, []);
 
   return (

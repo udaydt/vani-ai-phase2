@@ -1,7 +1,7 @@
 [project]
-name = "vani-api"
+name = "phino-api"
 version = "0.1.0"
-description = "Vani AI backend — admin + user API for the outbound voice-agent platform"
+description = "Phino AI backend — admin + user API for the outbound voice-agent platform"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
@@ -18,6 +18,18 @@ dependencies = [
     "livekit-api>=0.8",
     "boto3>=1.43.31",
     "openai>=2.43.0",
+    "redis>=5.0",
+    "arq>=0.26",
+]
+
+# Optional extras installed in production images / CI as needed:
+#   uv sync --extra observability
+[project.optional-dependencies]
+observability = [
+    "sentry-sdk>=2.0",
+    "opentelemetry-sdk>=1.27",
+    "opentelemetry-instrumentation-fastapi>=0.48b0",
+    "opentelemetry-exporter-otlp-proto-http>=1.27",
 ]
 
 # This is an application, not a library — uv installs deps into a venv

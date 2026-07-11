@@ -118,17 +118,78 @@ function KeysTab() {
   );
 }
 
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if ((window as any).Razorpay) return resolve(true);
+    const s = document.createElement("script");
+    s.src = "https://checkout.razorpay.com/v1/checkout.js";
+    s.onload = () => resolve(true);
+    s.onerror = () => resolve(false);
+    document.body.appendChild(s);
+  });
+}
+
 function BillingTab() {
-  const { refresh } = useUserAuth();
+  const { refresh, user, workspace } = useUserAuth();
   const { data: summary, loading, error, refetch } = useApi(() => userApi.billingSummary(), []);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  async function topUp(credits: number) {
+  async function refreshBalance() {
+    await refresh();
+    refetch();
+  }
+
+  // Dev-only: grants credits instantly (disabled in production by the backend).
+  async function devTopUp(credits: number) {
     setBusy(true);
+    setNotice(null);
     try {
       await userApi.topUp(credits);
-      await refresh();
-      refetch();
+      await refreshBalance();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Top-up failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Production path: real Razorpay checkout. Credits are granted by the webhook
+  // after payment, so we poll the balance briefly once checkout succeeds.
+  async function payWithRazorpay(credits: number) {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const order = await userApi.createOrder(credits);
+      const ok = await loadRazorpayScript();
+      if (!ok) {
+        setNotice("Could not load the payment window. Check your connection and retry.");
+        return;
+      }
+      const rzp = new (window as any).Razorpay({
+        key: order.keyId,
+        order_id: order.orderId,
+        amount: order.amount,
+        currency: order.currency,
+        name: "Phino AI",
+        description: `${credits.toLocaleString()} credits`,
+        prefill: { name: user?.name ?? "", email: user?.email ?? "" },
+        notes: { account_id: workspace?.id ?? "" },
+        theme: { color: "#f5a623" },
+        handler: async () => {
+          setNotice("Payment received — crediting your account…");
+          // Webhook grants credits asynchronously; poll a few times.
+          for (let i = 0; i < 5; i++) {
+            await new Promise((r) => setTimeout(r, 1500));
+            await refreshBalance();
+          }
+          setNotice(null);
+        },
+      });
+      rzp.on("payment.failed", () => setNotice("Payment failed. No credits were charged."));
+      rzp.open();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not start payment");
     } finally {
       setBusy(false);
     }
@@ -177,15 +238,29 @@ function BillingTab() {
 
       {/* Top up */}
       <div className="card-surface p-6">
-        <p className="mb-3 text-sm font-medium text-night/70">Top up credits</p>
+        <p className="mb-3 text-sm font-medium text-night/70">
+          {summary.paymentsEnabled ? "Buy credits" : "Top up credits"}
+        </p>
         <div className="flex flex-wrap gap-2">
           {[100, 500, 2000].map((n) => (
-            <button key={n} onClick={() => topUp(n)} disabled={busy} className="btn-ghost disabled:opacity-50">
+            <button
+              key={n}
+              onClick={() => (summary.paymentsEnabled ? payWithRazorpay(n) : devTopUp(n))}
+              disabled={busy || (!summary.paymentsEnabled && !summary.devTopupEnabled)}
+              className="btn-ghost disabled:opacity-50"
+            >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} {n.toLocaleString()}
             </button>
           ))}
         </div>
-        <p className="mt-2 text-xs text-night/40">Dev top-up — grants credits instantly. A real payment gateway plugs in here.</p>
+        {notice && <p className="mt-2 text-xs text-brand-600">{notice}</p>}
+        <p className="mt-2 text-xs text-night/40">
+          {summary.paymentsEnabled
+            ? "Secure payment via Razorpay. Credits are added once your payment is confirmed."
+            : summary.devTopupEnabled
+              ? "Dev top-up — grants credits instantly. Configure Razorpay to accept real payments."
+              : "Payments aren't enabled yet. Your workspace admin can grant credits during the beta."}
+        </p>
       </div>
 
       {/* Minutes usage */}

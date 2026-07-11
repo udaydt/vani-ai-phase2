@@ -1,6 +1,6 @@
 """Talk to the backend's internal API: resolve runtime config + report call state.
 
-The worker authenticates with the shared ``X-Internal-Token`` (VANI_AGENT_TOKEN).
+The worker authenticates with the shared ``X-Internal-Token`` (PHINO_AGENT_TOKEN).
 Reporting helpers are best-effort — a backend hiccup must never crash a live call.
 """
 import logging
@@ -8,15 +8,15 @@ import os
 
 import httpx
 
-logger = logging.getLogger("vani-agent")
+logger = logging.getLogger("phino-agent")
 
 
 def _base() -> str:
-    return os.environ.get("VANI_API_URL", "http://127.0.0.1:8000").rstrip("/")
+    return os.environ.get("PHINO_API_URL", "http://127.0.0.1:8000").rstrip("/")
 
 
 def _headers() -> dict[str, str]:
-    return {"X-Internal-Token": os.environ.get("VANI_AGENT_TOKEN", "")}
+    return {"X-Internal-Token": os.environ.get("PHINO_AGENT_TOKEN", "")}
 
 
 async def fetch_runtime(agent_id: str, account_id: str) -> dict:

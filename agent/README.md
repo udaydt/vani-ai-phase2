@@ -1,4 +1,4 @@
-# Vani AI — Voice Agent Worker
+# Phino AI — Voice Agent Worker
 
 The LiveKit Agents worker that joins each call's room and runs the **cascaded
 voice pipeline**:
@@ -11,7 +11,7 @@ with Silero VAD, endpointing, barge-in (interruptions), tool calls, and
 per-tenant provider/key/voice/prompt injection resolved at dispatch.
 
 > **Status: built + registers with LiveKit (Phase 2 done).** The worker connects
-> to LiveKit Cloud as `vani-agent` and is dispatched into Playground rooms. A full
+> to LiveKit Cloud as `phino-agent` and is dispatched into Playground rooms. A full
 > spoken conversation needs **provider API keys** (Deepgram / OpenAI / Cartesia) —
 > add them to `.env` or connect them per-tenant via the dashboard's Connections.
 
