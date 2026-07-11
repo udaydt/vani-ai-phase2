@@ -103,7 +103,7 @@ export function Hero() {
             variants={item}
             className="mt-7 max-w-xl text-lg leading-relaxed text-night/60"
           >
-            Vani AI's voice agents call your entire list in minutes, talk like
+            Phino AI's voice agents call your entire list in minutes, talk like
             your best rep, and hand you booked meetings, recovered payments and
             confirmed appointments — while your team focuses on closing.
           </motion.p>

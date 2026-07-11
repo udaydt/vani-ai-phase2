@@ -1,0 +1,96 @@
+# Production-style composition for Phino AI — a reference for any container host
+# (ECS, Kubernetes, Fly.io, a single VM). Real deployments should use managed
+# Postgres + Redis and a secrets manager rather than the bundled services below.
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Secrets come from server/.env and agent/.env (gitignored). DIALER_BACKEND=arq
+# runs the dialer as a dedicated worker so the API can scale to multiple replicas.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: phino
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-phino}
+      POSTGRES_DB: phino
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U phino -d phino"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: ./server
+    env_file: ./server/.env
+    environment:
+      # Point at the bundled infra; override in server/.env for managed services.
+      DATABASE_URL: postgresql://phino:${POSTGRES_PASSWORD:-phino}@postgres:5432/phino
+      REDIS_URL: redis://redis:6379/0
+      DIALER_BACKEND: arq
+      LOG_FORMAT: json
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/health/ready').status==200 else 1)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  dialer:
+    build: ./server
+    command: ["arq", "app.arq_worker.WorkerSettings"]
+    env_file: ./server/.env
+    environment:
+      DATABASE_URL: postgresql://phino:${POSTGRES_PASSWORD:-phino}@postgres:5432/phino
+      REDIS_URL: redis://redis:6379/0
+      LOG_FORMAT: json
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  agent:
+    build: ./agent
+    env_file: ./agent/.env
+    environment:
+      PHINO_API_URL: http://api:8000
+    depends_on:
+      - api
+    # Scale voice workers with:  docker compose -f docker-compose.prod.yml up -d --scale agent=3
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8000}
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -1,13 +1,13 @@
 """Postgres RLS tenant-isolation test (Phase 9).
 
-Proves that the non-owner tenant engine (``vani_app``) can only ever see/insert
-rows for the workspace named by the ``app.vani_account_id`` GUC, while the
+Proves that the non-owner tenant engine (``phino_app``) can only ever see/insert
+rows for the workspace named by the ``app.phino_account_id`` GUC, while the
 privileged (owner) engine still spans tenants for admin/internal work.
 
 Skipped unless a real Postgres tenant engine is configured (it's a no-op concept
 on SQLite). Run it with:
 
-    TENANT_DATABASE_URL=postgresql://vani_app:<pw>@host/db \
+    TENANT_DATABASE_URL=postgresql://phino_app:<pw>@host/db \
     uv run --directory server python -m pytest tests/test_tenant_isolation.py -q
 """
 from __future__ import annotations
@@ -67,7 +67,7 @@ def two_tenants():
 
 
 def _set_guc(conn, value: str) -> None:
-    conn.execute(text("SELECT set_config('app.vani_account_id', :v, false)"), {"v": value})
+    conn.execute(text("SELECT set_config('app.phino_account_id', :v, false)"), {"v": value})
 
 
 def test_tenant_sees_only_own_rows(two_tenants):
@@ -93,7 +93,7 @@ def test_forged_account_insert_rejected(two_tenants):
     a_id, a_call, b_id, b_call = two_tenants
     db = TenantSessionLocal()
     try:
-        db.execute(text("SELECT set_config('app.vani_account_id', :v, false)"), {"v": a_id})
+        db.execute(text("SELECT set_config('app.phino_account_id', :v, false)"), {"v": a_id})
         # Try to write a row belonging to tenant B while scoped to tenant A.
         db.add(Call(account_id=b_id, mode="test", status=CallStatus.QUEUED, to_number="+910000000002"))
         with pytest.raises(Exception):

@@ -1,10 +1,10 @@
-"""Vani AI voice agent worker (LiveKit Agents) — cascaded STT -> LLM -> TTS.
+"""Phino AI voice agent worker (LiveKit Agents) — cascaded STT -> LLM -> TTS.
 
 Run (after `uv sync` in agent/ and filling agent/.env):
     uv run --directory agent python -m app.worker download-files   # one-time: VAD model
     uv run --directory agent python -m app.worker dev              # connect + await dispatch
 
-The worker registers as agent_name="vani-agent". It joins both Playground rooms
+The worker registers as agent_name="phino-agent". It joins both Playground rooms
 (WebRTC) and outbound phone calls (LiveKit SIP) — the job metadata says which.
 On a job it fetches the agent's config + tenant provider keys from the backend and
 builds the pipeline per the agent's chosen providers (Deepgram/Cartesia for English,
@@ -15,6 +15,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 
 from dotenv import load_dotenv
 from livekit.agents import Agent, AgentSession, JobContext, WorkerOptions, cli
@@ -23,7 +24,38 @@ from livekit.plugins import cartesia, deepgram, openai, sarvam, silero
 from app.config import fetch_runtime, report_event, report_transcript
 
 load_dotenv()
-logger = logging.getLogger("vani-agent")
+logger = logging.getLogger("phino-agent")
+
+# Answering-machine detection (AMD) baseline — heuristic on the callee's first
+# utterance. Full acoustic AMD (beep/greeting-length modelling) is a later upgrade;
+# this catches the common voicemail greetings for English + Hindi so the platform
+# can mark the call a machine instead of burning agent talk-time on it.
+_VOICEMAIL_PATTERNS = [
+    r"leave a (message|voicemail)",
+    r"after the (beep|tone)",
+    r"record your message",
+    r"not available (right now|at the moment)",
+    r"unable to (take|answer) your call",
+    r"please try (again|your call) later",
+    r"has been (forwarded|diverted)",
+    r"voice ?mail",
+    r"call has been forwarded",
+    r"संदेश छोड़",          # "leave a message" (Hindi)
+    r"उपलब्ध नहीं",         # "not available" (Hindi)
+]
+_VOICEMAIL_RE = re.compile("|".join(_VOICEMAIL_PATTERNS), re.IGNORECASE)
+
+
+def _looks_like_voicemail(text: str) -> bool:
+    return bool(_VOICEMAIL_RE.search(text or ""))
+
+
+async def _hangup_voicemail(ctx: JobContext) -> None:
+    """End the call when AMD flags a machine and hangup policy is enabled."""
+    try:
+        await ctx.room.disconnect()
+    except Exception as exc:  # noqa: BLE001 — best-effort
+        logger.warning("AMD hangup failed: %s", exc)
 
 # Known Sarvam Bulbul speakers; agent's `voice` is used when it names one of these.
 _SARVAM_SPEAKERS = {
@@ -97,6 +129,10 @@ async def entrypoint(ctx: JobContext) -> None:
 
     # For phone calls, mirror the conversation + lifecycle into the backend so the
     # call is live in Conversations. (Playground transcripts stream over LiveKit.)
+    amd_enabled = bool(rc.get("amdEnabled", True))
+    amd_hangup = bool(rc.get("amdHangup", False))
+    amd_state = {"checked": False}
+
     if is_outbound and call_id:
 
         @session.on("conversation_item_added")
@@ -105,6 +141,22 @@ async def entrypoint(ctx: JobContext) -> None:
             role = getattr(item, "role", "")
             text = getattr(item, "text_content", None) or ""
             if role in ("user", "assistant") and text.strip():
+                # AMD baseline: inspect the callee's FIRST utterance for a voicemail
+                # greeting. Report it to the timeline (and optionally end the call).
+                if role == "user" and amd_enabled and not amd_state["checked"]:
+                    amd_state["checked"] = True
+                    if _looks_like_voicemail(text):
+                        logger.info("AMD: voicemail detected on call %s", call_id)
+                        asyncio.create_task(
+                            report_event(
+                                call_id,
+                                detail="Answering machine detected",
+                                ended_reason="voicemail" if amd_hangup else None,
+                                kind="amd",
+                            )
+                        )
+                        if amd_hangup:
+                            asyncio.create_task(_hangup_voicemail(ctx))
                 asyncio.create_task(
                     report_transcript(
                         call_id,
@@ -137,7 +189,7 @@ async def entrypoint(ctx: JobContext) -> None:
 
 
 def main() -> None:
-    cli.run_app(WorkerOptions(entrypoint_fnc=entrypoint, agent_name="vani-agent"))
+    cli.run_app(WorkerOptions(entrypoint_fnc=entrypoint, agent_name="phino-agent"))
 
 
 if __name__ == "__main__":

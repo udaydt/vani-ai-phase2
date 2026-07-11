@@ -18,7 +18,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 # New account-scoped tables — same tenant-isolation RLS (Postgres-only; no-op on SQLite).
 _RLS_TABLES = ("campaigns", "contacts", "dnc_entries")
-_GUC = "app.vani_account_id"
+_GUC = "app.phino_account_id"
 
 
 def _enable_rls() -> None:

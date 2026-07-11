@@ -1,9 +1,16 @@
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
 from app.core.config import settings
+from app.core.database import engine
+from app.core.observability import (
+    configure_logging,
+    init_sentry,
+    init_tracing,
+)
 from app.dialer import start_dialer, stop_dialer
 from app.post_call import start_post_call, stop_post_call
 from app.retention import start_retention, stop_retention
@@ -16,6 +23,7 @@ from app.routers import (
     campaigns,
     connections,
     customer_auth,
+    customer_overview,
     extractors,
     internal,
     playground,
@@ -27,6 +35,9 @@ from app.seed import init_db
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # Structured logging + error/trace exporters (all no-ops until configured).
+    configure_logging()
+    init_sentry()
     # Fail closed: refuse to boot in production with insecure default secrets/CORS.
     problems = settings.validate_production()
     if problems:
@@ -38,19 +49,22 @@ async def lifespan(_: FastAPI):
     init_db()
     # Background workers: the power dialer + the post-call intelligence runner +
     # the PII retention sweeper (the last only runs if a retention window is set).
-    start_dialer()
+    # In "arq" mode the dialer runs as dedicated workers (app.arq_worker) instead.
+    if settings.dialer_inprocess:
+        start_dialer()
     start_post_call()
     start_retention()
     yield
-    await stop_dialer()
+    if settings.dialer_inprocess:
+        await stop_dialer()
     await stop_post_call()
     await stop_retention()
 
 
 app = FastAPI(
-    title="Vani AI API",
+    title="Phino AI API",
     version="0.1.0",
-    description="Backend for the Vani AI outbound voice-agent platform.",
+    description="Backend for the Phino AI outbound voice-agent platform.",
     lifespan=lifespan,
 )
 
@@ -61,6 +75,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# OpenTelemetry FastAPI instrumentation (no-op unless an OTLP endpoint is set).
+init_tracing(app)
 
 
 @app.middleware("http")
@@ -80,7 +97,34 @@ async def security_headers(request: Request, call_next):
 
 @app.get("/api/health", tags=["health"])
 def health() -> dict:
-    return {"status": "ok", "service": "vani-api"}
+    return {"status": "ok", "service": "phino-api"}
+
+
+@app.get("/api/health/live", tags=["health"])
+def liveness() -> dict:
+    """Liveness probe — the process is up. Never touches dependencies."""
+    return {"status": "alive"}
+
+
+@app.get("/api/health/ready", tags=["health"])
+def readiness(response: Response) -> dict:
+    """Readiness probe — the app can serve traffic (DB reachable).
+
+    Returns 503 when a dependency is down so orchestrators (k8s/ECS) stop routing
+    to this instance until it recovers.
+    """
+    checks: dict[str, str] = {}
+    ok = True
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        checks["database"] = "ok"
+    except Exception as exc:  # noqa: BLE001
+        checks["database"] = f"error: {exc}"[:200]
+        ok = False
+    if not ok:
+        response.status_code = 503
+    return {"status": "ready" if ok else "degraded", "checks": checks}
 
 
 # All admin endpoints live under /api/admin
@@ -96,6 +140,7 @@ app.include_router(admin_router)
 # Customer (user-facing) endpoints live under /api
 user_router = APIRouter(prefix="/api")
 user_router.include_router(customer_auth.router)
+user_router.include_router(customer_overview.router)
 user_router.include_router(agents.router)
 user_router.include_router(connections.router)
 user_router.include_router(sip_trunks.router)

@@ -1,18 +1,18 @@
-# Vani AI — India Telecom Compliance (TRAI / DLT) Runbook
+# Phino AI — India Telecom Compliance (TRAI / DLT) Runbook
 
-> **Status:** runbook for the external regulatory work that must happen before Vani AI
+> **Status:** runbook for the external regulatory work that must happen before Phino AI
 > dials real volume in India. This is operational guidance, **not legal advice** —
 > validate every step with a telecom-compliance lawyer and with your terminating
 > carrier (Vobiz) before going live.
 >
-> Owner: _Vani AI compliance lead_. Start the registrations early — entity/header
+> Owner: _Phino AI compliance lead_. Start the registrations early — entity/header
 > approval has multi-week external lead time.
 
 ---
 
 ## 1. What regime applies to us
 
-Vani AI places **outbound AI voice calls** to consumers. In India this is a
+Phino AI places **outbound AI voice calls** to consumers. In India this is a
 **commercial communication** governed by TRAI's **TCCCPR 2018** (Telecom Commercial
 Communications Customer Preference Regulations), enforced through the access
 providers' **DLT** (Distributed Ledger Technology) platforms and the **DND/NCPR**
@@ -47,7 +47,7 @@ Do these on **each access provider's DLT portal** (registration is per-operator)
    voice headers to be registered and whether they act as your RTM.
 3. **Header (CLI) registration** — register each **Caller ID number** you dial from.
    Promotional vs transactional headers are registered separately. Only registered
-   headers may originate traffic. _(Map directly to Vani's **Caller IDs**.)_
+   headers may originate traffic. _(Map directly to Phino's **Caller IDs**.)_
 4. **Consent template registration** — register the wording + scope of the consent
    you collect from consumers, and keep an auditable consent record per number.
 5. **Content / call-script template registration** — where required (esp. pre-recorded
@@ -61,12 +61,12 @@ dates, renewal dates) — auditors and the carrier will ask for it.
 
 ---
 
-## 3. In-product controls (built — what Vani provides)
+## 3. In-product controls (built — what Phino provides)
 
 These platform features support the obligations above; they do **not** replace the
 external registrations:
 
-| Obligation | Vani feature | Where |
+| Obligation | Phino feature | Where |
 |---|---|---|
 | **Recording disclosure / consent at call start** | Per-agent **Recording disclosure** spoken before the first message on recorded calls | Agent builder → "Recording disclosure"; worker `session.say(disclosure)` ([agent/app/worker.py](../agent/app/worker.py)); evidence flag `Call.consent_disclosed` |
 | **Honor opt-outs / DND at dial time** | Per-workspace **DNC list** enforced at dial time (test call → `409`, dialer suppresses) + **auto opt-out** when a caller asks to be removed (post-call `do_not_call` → DNC) | [server/app/dnc.py](../server/app/dnc.py), [server/app/post_call.py](../server/app/post_call.py) |
@@ -92,12 +92,12 @@ external registrations:
 ## 4. What stays manual / external
 
 - The **DLT registrations** themselves (§2) — performed by your compliance lead on
-  operator portals; cannot be automated by Vani.
+  operator portals; cannot be automated by Phino.
 - **DND/NCPR scrubbing runs** for promotional lists — schedule before each campaign.
 - **Carrier agreement (Vobiz)** — confirm header registration flow, allowed call
   categories, concurrency, CLI presentation, and any pre-recorded-call restrictions.
 - **Consumer consent acquisition** — collected by the customer (workspace owner)
-  before uploading a contact list; Vani records and enforces opt-outs but is not the
+  before uploading a contact list; Phino records and enforces opt-outs but is not the
   consent-of-record system.
 - **Periodic renewals** — entity/header/template approvals expire; track renewal dates.
 

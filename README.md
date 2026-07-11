@@ -1,4 +1,4 @@
-# Vani AI — Outbound Voice Agent Platform
+# Phino AI — Outbound Voice Agent Platform
 
 A Vapi-style platform for building, testing and running **AI voice agents for outbound
 calling**. This is a monorepo: a React web app, a FastAPI backend, and (from Phase 2)
@@ -78,19 +78,19 @@ npm run preview  # preview the production build
 | `/dashboard/extractors` | User | **Extractors** — structured data captured from every call (schemas, fields, latest captures) |
 | `/dashboard/connections` | User | **Connections** — bring-your-own provider accounts (Cartesia, Sarvam, Deepgram, OpenAI, Twilio…) |
 | `/dashboard/settings` | User | Profile, provider keys, billing, team |
-| `/admin` | Vani AI | Platform overview (revenue, usage, provider health) |
-| `/admin/accounts` | Vani AI | **Accounts** — subscriptions, credits, plan changes, suspend/reactivate |
-| `/admin/plans` | Vani AI | **Plans** — subscription catalog with subscriber counts + MRR share |
-| `/admin/agents` · `/campaigns` | Vani AI | Cross-tenant oversight |
-| `/admin/providers` | Vani AI | Provider configuration (enable/disable, models, keys, latency) |
-| `/admin/billing` | Vani AI | Revenue, margins, invoices |
+| `/admin` | Phino AI | Platform overview (revenue, usage, provider health) |
+| `/admin/accounts` | Phino AI | **Accounts** — subscriptions, credits, plan changes, suspend/reactivate |
+| `/admin/plans` | Phino AI | **Plans** — subscription catalog with subscriber counts + MRR share |
+| `/admin/agents` · `/campaigns` | Phino AI | Cross-tenant oversight |
+| `/admin/providers` | Phino AI | Provider configuration (enable/disable, models, keys, latency) |
+| `/admin/billing` | Phino AI | Revenue, margins, invoices |
 
-> The **Admin** area is intended for Vani AI internal use; the **User** dashboard is for customers.
+> The **Admin** area is intended for Phino AI internal use; the **User** dashboard is for customers.
 > Use the avatar menu (top-right) to switch between the two, or the "Admin" link in the landing footer.
 
 ### Product vocabulary (deliberately distinct from Vapi)
 
-| Vapi term | Vani AI term |
+| Vapi term | Phino AI term |
 |-----------|--------------|
 | Assistants | AI Agents |
 | Campaigns | Outreach |
@@ -114,7 +114,7 @@ src/
     ├── landing/            # LandingPage + sections/
     ├── auth/               # LoginPage
     ├── dashboard/          # user app
-    └── admin/              # Vani AI admin
+    └── admin/              # Phino AI admin
 ```
 
 ## Backend & live admin panel
@@ -128,7 +128,7 @@ VITE_API_BASE_URL=http://127.0.0.1:8000   # default
 ```
 
 Run both: start the API (`uv run --directory server uvicorn app.main:app --reload`),
-then `npm run dev`. Admin login: **admin@vani.ai / admin12345**.
+then `npm run dev`. Admin login: **admin@phino.ai / admin12345**.
 
 The **user dashboard (`/dashboard`) is still mock data** — not yet wired.
 

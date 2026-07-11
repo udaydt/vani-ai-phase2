@@ -18,13 +18,16 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
 
+from app.core import locks
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.models import Call, TranscriptSegment
 
-logger = logging.getLogger("vani.retention")
+logger = logging.getLogger("phino.retention")
 
 REDACTED = "[redacted]"
+# Single-writer across replicas (no-op on a single instance without Redis).
+RETENTION_LOCK = "phino:retention:lock"
 
 
 def _now() -> datetime:
@@ -102,9 +105,11 @@ async def _loop() -> None:
     logger.info("retention sweeper started (every %ss)", interval)
     while True:
         try:
-            stats = await asyncio.to_thread(_sweep_once)
-            if any(stats.values()):
-                logger.info("retention sweep: %s", stats)
+            # One replica sweeps per cycle (TTL covers a slow sweep). No-op single-instance.
+            if locks.acquire(RETENTION_LOCK, ttl_seconds=600):
+                stats = await asyncio.to_thread(_sweep_once)
+                if any(stats.values()):
+                    logger.info("retention sweep: %s", stats)
         except Exception:  # noqa: BLE001
             logger.exception("retention sweep failed")
         await asyncio.sleep(interval)

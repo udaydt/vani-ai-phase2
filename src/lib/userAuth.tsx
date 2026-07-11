@@ -20,7 +20,7 @@ interface UserAuthValue {
   workspace: Workspace | null;
   initializing: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (body: { company: string; name: string; email: string; password: string }) => Promise<void>;
+  signup: (body: { company: string; name: string; email: string; password: string; inviteCode?: string }) => Promise<void>;
   logout: () => void;
   refresh: () => Promise<void>;
 }
@@ -65,7 +65,7 @@ export function UserAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signup = useCallback(
-    async (body: { company: string; name: string; email: string; password: string }) => {
+    async (body: { company: string; name: string; email: string; password: string; inviteCode?: string }) => {
       const res = await userApi.signup(body);
       setUserToken(res.accessToken);
       setUser(res.user);

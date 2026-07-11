@@ -17,13 +17,25 @@ from app.deps import get_current_admin
 from app.models import (
     Account,
     AdminUser,
+    Agent,
     AuditLog,
     Call,
     CallStatus,
+    Campaign,
+    Invoice,
     User,
     UserRole,
 )
-from app.schemas import AdminCallItem, AuditOut, ImpersonateOut, Page, PlatformHealthOut
+from app.schemas import (
+    AdminAgentItem,
+    AdminCallItem,
+    AdminCampaignItem,
+    AdminInvoiceItem,
+    AuditOut,
+    ImpersonateOut,
+    Page,
+    PlatformHealthOut,
+)
 
 router = APIRouter(tags=["admin-ops"])
 
@@ -59,7 +71,6 @@ def list_all_calls(
     agent_ids = {c.agent_id for c, _ in rows if c.agent_id}
     names: dict[str, str] = {}
     if agent_ids:
-        from app.models import Agent
         names = {
             r[0]: r[1]
             for r in db.execute(select(Agent.id, Agent.name).where(Agent.id.in_(agent_ids))).all()
@@ -153,6 +164,108 @@ def list_audit(
             }
         )
         for e in rows
+    ]
+    return Page(items=items, total=int(total), page=page, page_size=page_size)
+
+
+@router.get("/agents", response_model=Page[AdminAgentItem])
+def list_all_agents(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=200, alias="pageSize"),
+    db: Session = Depends(get_db),
+    _: AdminUser = Depends(get_current_admin),
+) -> Page[AdminAgentItem]:
+    """Cross-tenant agent oversight."""
+    total = db.scalar(select(func.count()).select_from(Agent)) or 0
+    rows = db.execute(
+        select(Agent, Account.company).join(Account, Account.id == Agent.account_id)
+        .order_by(Agent.created_at.desc())
+        .offset((page - 1) * page_size).limit(page_size)
+    ).all()
+    items = []
+    for agent, company in rows:
+        cfg = agent.draft_config or {}
+        items.append(AdminAgentItem.model_validate(
+            {
+                "id": agent.id,
+                "account_id": agent.account_id,
+                "company": company,
+                "name": agent.name,
+                "status": agent.status,
+                "stt_provider": cfg.get("stt_provider", ""),
+                "llm_model": cfg.get("llm_model", ""),
+                "tts_provider": cfg.get("tts_provider", ""),
+                "calls": agent.calls,
+                "success_rate": agent.success_rate,
+                "created_at": agent.created_at,
+            }
+        ))
+    return Page(items=items, total=int(total), page=page, page_size=page_size)
+
+
+@router.get("/campaigns", response_model=Page[AdminCampaignItem])
+def list_all_campaigns(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50, ge=1, le=200, alias="pageSize"),
+    db: Session = Depends(get_db),
+    _: AdminUser = Depends(get_current_admin),
+) -> Page[AdminCampaignItem]:
+    """Cross-tenant outreach/campaign oversight."""
+    total = db.scalar(select(func.count()).select_from(Campaign)) or 0
+    rows = db.execute(
+        select(Campaign, Account.company, Agent.name)
+        .join(Account, Account.id == Campaign.account_id)
+        .join(Agent, Agent.id == Campaign.agent_id, isouter=True)
+        .order_by(Campaign.created_at.desc())
+        .offset((page - 1) * page_size).limit(page_size)
+    ).all()
+    items = [
+        AdminCampaignItem.model_validate(
+            {
+                "id": c.id,
+                "account_id": c.account_id,
+                "company": company,
+                "name": c.name,
+                "agent_name": agent_name or "",
+                "status": c.status,
+                "total_contacts": c.total_contacts,
+                "dialed": c.dialed,
+                "connected": c.connected,
+                "created_at": c.created_at,
+            }
+        )
+        for c, company, agent_name in rows
+    ]
+    return Page(items=items, total=int(total), page=page, page_size=page_size)
+
+
+@router.get("/invoices", response_model=Page[AdminInvoiceItem])
+def list_all_invoices(
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=25, ge=1, le=100, alias="pageSize"),
+    db: Session = Depends(get_db),
+    _: AdminUser = Depends(get_current_admin),
+) -> Page[AdminInvoiceItem]:
+    """Cross-tenant invoice list, newest first."""
+    total = db.scalar(select(func.count()).select_from(Invoice)) or 0
+    rows = db.execute(
+        select(Invoice, Account.company).join(Account, Account.id == Invoice.account_id)
+        .order_by(Invoice.issued_at.desc())
+        .offset((page - 1) * page_size).limit(page_size)
+    ).all()
+    items = [
+        AdminInvoiceItem.model_validate(
+            {
+                "id": inv.id,
+                "number": inv.number,
+                "company": company,
+                "amount": inv.amount_cents / 100,
+                "status": inv.status,
+                "period_label": inv.period_label,
+                "issued_at": inv.issued_at,
+            }
+        )
+        for inv, company in rows
     ]
     return Page(items=items, total=int(total), page=page, page_size=page_size)
 

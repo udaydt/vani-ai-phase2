@@ -72,12 +72,24 @@ def meter_call(db: Session, call: Call) -> None:
             )
 
 
-def topup(db: Session, account: Account, credits: int, reason: str = "Top-up") -> CreditTransaction:
-    """Grant purchased credits (dev-simulated; a real payment webhook calls this)."""
+def topup(
+    db: Session,
+    account: Account,
+    credits: int,
+    reason: str = "Top-up",
+    idempotency_key: str | None = None,
+) -> CreditTransaction | None:
+    """Grant purchased credits. A real payment webhook passes the payment id as the
+    idempotency key so a re-delivered webhook never double-credits."""
     if credits <= 0:
         raise services.LedgerError("Top-up amount must be positive")
+    if idempotency_key and db.scalar(
+        select(CreditTransaction).where(CreditTransaction.idempotency_key == idempotency_key)
+    ):
+        return None  # already processed this payment
     txn = services.post_credit_transaction(
         db, account, kind=CreditKind.PURCHASE, amount=credits, reason=reason,
+        idempotency_key=idempotency_key,
     )
     db.commit()
     return txn
@@ -102,6 +114,8 @@ def billing_summary(db: Session, account: Account) -> dict:
         "cents_per_minute": settings.cents_per_minute,
         "low_balance": not has_credits(account),
         "recent_debits": spent,
+        "payments_enabled": settings.payments_configured,
+        "dev_topup_enabled": not settings.is_production,
         "transactions": [
             {
                 "id": t.id,

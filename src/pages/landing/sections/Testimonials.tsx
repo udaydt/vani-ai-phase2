@@ -5,21 +5,21 @@ import { AnimatedSection, StaggerGroup, StaggerItem } from "@/components/shared/
 const quotes = [
   {
     quote:
-      "We turned on Vani on a Tuesday. By Friday it had called 9,000 dormant leads and booked 212 demos. Our SDRs now only talk to people who want to talk.",
+      "We turned on Phino on a Tuesday. By Friday it had called 9,000 dormant leads and booked 212 demos. Our SDRs now only talk to people who want to talk.",
     name: "Nidhi Kapoor",
     role: "VP Sales, BrightLoop",
     metric: "212 demos in 4 days",
   },
   {
     quote:
-      "Collections used to be our most dreaded job. Vani's agents are polite, persistent and never have a bad day — recovery is up and complaints are down.",
+      "Collections used to be our most dreaded job. Phino's agents are polite, persistent and never have a bad day — recovery is up and complaints are down.",
     name: "Tom Becker",
     role: "Head of Operations, SwiftCollect",
     metric: "2.3x faster recovery",
   },
   {
     quote:
-      "Our clinics were losing 1 in 4 appointments to no-shows. Vani confirms every visit in Hindi or English, and backfills cancellations from the waitlist automatically.",
+      "Our clinics were losing 1 in 4 appointments to no-shows. Phino confirms every visit in Hindi or English, and backfills cancellations from the waitlist automatically.",
     name: "Priya Desai",
     role: "COO, MediCare Plus",
     metric: "54% fewer no-shows",

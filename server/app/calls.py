@@ -41,7 +41,7 @@ from app.schemas import (
 )
 
 # Worker agents register under this name; the dispatch + token request it.
-AGENT_NAME = "vani-agent"
+AGENT_NAME = "phino-agent"
 
 
 def _now() -> datetime:

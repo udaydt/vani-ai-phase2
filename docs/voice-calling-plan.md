@@ -1,4 +1,4 @@
-# Vani AI — Voice Calling Integration Plan (Production-Grade)
+# Phino AI — Voice Calling Integration Plan (Production-Grade)
 
 > Status: **planning only — no implementation yet.**
 > Scope: turn the **user panel** into a working **outbound** voice-calling product.
@@ -86,7 +86,7 @@ LiveKit talks to Vobiz over **SIP**, so what we need is standard trunk plumbing.
 - **Caller-ID/CNAM & regulatory** — number registration, allowed regions, spam-label mitigation.
 
 **Two trunk types (decision #6):**
-- **Platform trunk** — one Vobiz trunk the Vani team configures centrally (admin). Powers managed numbers; minutes are metered + marked up by us.
+- **Platform trunk** — one Vobiz trunk the Phino team configures centrally (admin). Powers managed numbers; minutes are metered + marked up by us.
 - **BYO workspace trunk** — a customer adds their *own* carrier/SIP credentials self-serve under **Connections → Telephony**; their calls route through it and the carrier bills them directly. Stored encrypted, scoped to the workspace.
 
 Both are just **LiveKit outbound trunks** under the hood; a Caller ID points at exactly one trunk, and the dialer selects the trunk for each call. This is foreseen in the Phase 1 schema (`sip_trunks` + `caller_ids.trunk_id`) so no migration is needed later.

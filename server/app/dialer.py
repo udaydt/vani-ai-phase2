@@ -22,6 +22,7 @@ from app import abuse
 from app import billing
 from app import calls as calls_svc
 from app import dnc
+from app.core import locks
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.core.livekit import livekit_configured
@@ -38,9 +39,12 @@ from app.models import (
     ContactStatus,
 )
 
-logger = logging.getLogger("vani.dialer")
+logger = logging.getLogger("phino.dialer")
 
 TICK_SECONDS = 5
+# Only one instance may dial at a time (else replicas double-dial). A Redis lock
+# enforces this across a horizontally-scaled deployment; no-op on a single instance.
+DIALER_LOCK = "phino:dialer:lock"
 _ACTIVE_CONTACT = (ContactStatus.PENDING, ContactStatus.QUEUED, ContactStatus.DIALING)
 
 
@@ -205,6 +209,9 @@ async def _process_campaign(db, campaign: Campaign) -> None:
 
 
 async def _tick() -> None:
+    # Skip this tick if another instance currently holds the dialer lock.
+    if not locks.acquire(DIALER_LOCK):
+        return
     with SessionLocal() as db:
         campaigns = db.scalars(
             select(Campaign).where(

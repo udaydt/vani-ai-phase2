@@ -1,4 +1,4 @@
-"""SQLAlchemy 2.0 models for the Vani AI platform.
+"""SQLAlchemy 2.0 models for the Phino AI platform.
 
 Money is stored as integer cents; credits as whole integer units — never floats.
 Account balances are kept consistent with the credit ledger (see services.py).
@@ -558,7 +558,7 @@ class ExtractorResult(Base):
 
 
 class AdminUser(Base, TimestampMixin):
-    """A Vani AI team member who manages the platform."""
+    """A Phino AI team member who manages the platform."""
     __tablename__ = "admin_users"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)

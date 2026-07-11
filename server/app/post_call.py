@@ -18,6 +18,7 @@ from openai import OpenAI
 from sqlalchemy import select
 
 from app import dnc
+from app.core import locks
 from app.core.config import settings
 from app.core.crypto import decrypt_secret
 from app.core.database import SessionLocal
@@ -31,10 +32,12 @@ from app.models import (
     TranscriptSegment,
 )
 
-logger = logging.getLogger("vani.postcall")
+logger = logging.getLogger("phino.postcall")
 
 TICK_SECONDS = 8
 BATCH = 5
+# Single-writer across replicas (no-op on a single instance without Redis).
+POSTCALL_LOCK = "phino:postcall:lock"
 DISPOSITIONS = [
     "interested", "not_interested", "callback", "completed",
     "no_answer", "voicemail", "wrong_number", "do_not_call", "unknown",
@@ -178,6 +181,8 @@ def _process_call_sync(call_id: str) -> None:
 
 
 async def _tick() -> None:
+    if not locks.acquire(POSTCALL_LOCK):
+        return  # another replica is processing this batch
     with SessionLocal() as db:
         ids = db.scalars(
             select(Call.id)

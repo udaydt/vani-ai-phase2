@@ -1,6 +1,6 @@
-# Vani AI — Backend API
+# Phino AI — Backend API
 
-Python backend for the Vani AI outbound voice-agent platform. **Phase 1 of the
+Python backend for the Phino AI outbound voice-agent platform. **Phase 1 of the
 backend covers the admin panel: accounts, subscriptions and a credit ledger.**
 
 ## Stack
@@ -31,7 +31,7 @@ uv run --directory server uvicorn app.main:app --reload --port 8000
 
 - API base: `http://127.0.0.1:8000`
 - Interactive docs: `http://127.0.0.1:8000/docs`
-- Seeded admin login: **admin@vani.ai** / **admin12345**
+- Seeded admin login: **admin@phino.ai** / **admin12345**
 
 ## Switching to Postgres
 
@@ -39,7 +39,7 @@ The DB is a single env var. Install Postgres natively, or grab a free serverless
 URL from [Neon](https://neon.tech) — no local install — then set in `server/.env`:
 
 ```
-DATABASE_URL=postgresql://user:password@host:5432/vani
+DATABASE_URL=postgresql://user:password@host:5432/phino
 ```
 
 A plain `postgresql://` URL is auto-upgraded to the psycopg v3 driver. The models
@@ -80,7 +80,7 @@ uv run --directory server alembic history
 
 Migrations live in `server/alembic/versions/`. The baseline creates all tables;
 a follow-up migration enables **Postgres row-level security** (tenant isolation
-keyed on the `app.vani_account_id` session GUC, set per-request in `app/deps.py`).
+keyed on the `app.phino_account_id` session GUC, set per-request in `app/deps.py`).
 RLS is a **no-op on SQLite** and, under Postgres owner-bypass, is inert until the
 app role is locked down — full enforcement is finalized in Phase 9.
 

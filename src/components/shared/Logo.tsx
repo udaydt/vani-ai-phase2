@@ -25,7 +25,7 @@ export function Logo({
       </span>
       {showWordmark && (
         <span className="font-display text-lg font-semibold tracking-tight text-night">
-          Vani<span className="text-gradient"> AI</span>
+          Phino<span className="text-gradient"> AI</span>
         </span>
       )}
     </Link>

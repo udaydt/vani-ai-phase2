@@ -55,7 +55,7 @@ export function Features() {
       <div className="mx-auto max-w-6xl">
         <AnimatedSection className="max-w-2xl">
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand-600">
-            Why teams switch to Vani
+            Why teams switch to Phino
           </p>
           <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-night sm:text-5xl">
             Sounds human. Works superhuman.

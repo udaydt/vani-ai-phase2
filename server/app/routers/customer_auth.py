@@ -58,6 +58,12 @@ def _token_out(user: User, account: Account) -> UserTokenOut:
     dependencies=[Depends(_signup_limit)],
 )
 def signup(body: SignupIn, db: Session = Depends(get_db)) -> UserTokenOut:
+    # Beta gating: require the invite code when one is configured.
+    if settings.signup_invite_code and body.invite_code.strip() != settings.signup_invite_code:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="A valid invite code is required to sign up during the beta.",
+        )
     email = body.email.lower().strip()
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(

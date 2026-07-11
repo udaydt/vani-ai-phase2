@@ -1,7 +1,7 @@
-# Vani AI — Project State & Handoff
+# Phino AI — Project State & Handoff
 
 > **Purpose:** single source of truth for an AI agent (or developer) picking up this
-> project in a new session. Read this first. It covers what Vani AI is, the locked
+> project in a new session. Read this first. It covers what Phino AI is, the locked
 > decisions, the full tech stack, the file layout, exactly what's built and verified,
 > how to run everything, and what each remaining phase entails.
 >
@@ -12,7 +12,7 @@
 
 ---
 
-## 1. What Vani AI is
+## 1. What Phino AI is
 
 A **Vapi-style platform for AI voice agents that make outbound phone calls** — a
 business signs up, configures an AI agent (voice + brain + script), connects its
@@ -21,7 +21,7 @@ scored, and mined for structured data. **Outbound-only** for now (inbound is fut
 
 Two apps in one product:
 - **User dashboard** (`/dashboard/*`) — for customers.
-- **Admin dashboard** (`/admin/*`) — for the Vani AI internal team (manage accounts,
+- **Admin dashboard** (`/admin/*`) — for the Phino AI internal team (manage accounts,
   subscriptions, credits, providers).
 
 We are explicitly building "another Vapi AI," but with **our own product vocabulary**
@@ -57,7 +57,7 @@ We are explicitly building "another Vapi AI," but with **our own product vocabul
 ## 3. Repo layout (monorepo)
 
 ```
-Vani AI Phase 2/
+Phino AI Phase 2/
 ├── src/                      # WEB app (React) — lives at repo root
 │   ├── App.tsx               # routes (providers + guards)
 │   ├── main.tsx              # entry (StrictMode + BrowserRouter)
@@ -82,7 +82,7 @@ Vani AI Phase 2/
 │   ├── alembic.ini
 │   ├── pyproject.toml        # uv-managed
 │   ├── .env / .env.example   # .env is gitignored and holds real creds
-│   └── vani_dev.db           # local SQLite (gitignored)
+│   └── phino_dev.db           # local SQLite (gitignored)
 ├── agent/                    # VOICE WORKER (LiveKit Agents, Python)
 │   ├── app/worker.py         # entrypoint: cascaded STT→LLM→TTS pipeline
 │   ├── app/config.py         # fetch runtime config from backend
@@ -121,7 +121,7 @@ docker compose up -d                         # Postgres:5432 Redis:6379 MinIO:90
 ```
 
 **Logins (seeded):**
-- Admin: `admin@vani.ai` / `admin12345` (at `/admin`)
+- Admin: `admin@phino.ai` / `admin12345` (at `/admin`)
 - Customers: self-signup at `/login` (creates a workspace + 50 welcome credits)
 
 **Env:** `web` uses `VITE_API_BASE_URL` (default `http://127.0.0.1:8000`).
@@ -148,7 +148,7 @@ LiveKit room and talks to the agent; no telephony. This de-risks the voice loop.
 
 ## 6. Product vocabulary (Vapi term → our term)
 
-| Vapi | Vani AI | Route |
+| Vapi | Phino AI | Route |
 |---|---|---|
 | Assistants | **AI Agents** | `/dashboard/agents` |
 | Campaigns | **Outreach** | `/dashboard/outreach` |
@@ -181,7 +181,7 @@ Custom components in `src/components/shared`: `AnimatedSection`, `AnimatedIcons`
   lifetime_spend_cents, **credit_balance**, joined_at/renews_at). The admin panel
   and customer side share this table.
 - **User** — customer login (account_id, email unique, password_hash, role owner|admin|member).
-- **AdminUser** — Vani team (separate from User; global, no tenant).
+- **AdminUser** — Phino team (separate from User; global, no tenant).
 - **Plan** — launch/scale/enterprise (price_label, minutes_included, features JSON, mrr math).
 - **CreditTransaction** — **immutable ledger** (kind grant/purchase/refund/debit/expiry/adjustment,
   signed amount, balance_after, reason, idempotency_key). Source of truth for credits.
@@ -196,7 +196,7 @@ Custom components in `src/components/shared`: `AnimatedSection`, `AnimatedIcons`
 
 All tenant tables carry `account_id` and are filtered app-side; **Postgres RLS**
 policies (migration `4eac98fb19fa`) add defense-in-depth keyed on the
-`app.vani_account_id` GUC (set per-request in `deps.get_current_user`; no-op on SQLite,
+`app.phino_account_id` GUC (set per-request in `deps.get_current_user`; no-op on SQLite,
 inert under Postgres owner-bypass until a non-owner role is set in Phase 9).
 
 ---
@@ -297,7 +297,7 @@ Cascaded STT→LLM→TTS over the Vobiz SIP trunk is proven end-to-end.
 > Verified on a real call to a mobile: agent spoke Hindi via **Sarvam Bulbul** (`bulbul:v2`,
 > speaker `anushka`, `hi-IN`), **Sarvam Saamvad** (`saarika:v2.5`, `hi-IN`) transcribed the
 > caller's Hindi (Devanagari), and the call audio was recorded by **LiveKit Egress → private
-> AWS S3** (`vani-call-recordings`, ap-south-1) and played back in-app via a **presigned URL**
+> AWS S3** (`phino-call-recordings`, ap-south-1) and played back in-app via a **presigned URL**
 > (HTTP 200, valid OGG/Opus). IAM gotcha: the egress IAM user needs `s3:PutObject` (a missing
 > policy caused AccessDenied — caught by a pre-flight check). Also fixed a status-race where the
 > dial endpoint's late commit could clobber the worker's "answered" update (now commits "dialing"
@@ -426,12 +426,12 @@ Cascaded STT→LLM→TTS over the Vobiz SIP trunk is proven end-to-end.
 - **WS1 — Postgres cutover + REAL RLS enforcement (verified on Neon Postgres 18):** new
   migration `d9f4a1c7e2b8` recreates all **17** `tenant_isolation` policies with
   **USING + WITH CHECK** (closes the forged-`account_id` insert hole). Two engines in
-  `core/database.py` — a **tenant engine** (non-owner `vani_app` role, RLS-enforced) for
+  `core/database.py` — a **tenant engine** (non-owner `phino_app` role, RLS-enforced) for
   customer routes and a **privileged engine** (owner, bypasses RLS) for admin/internal/
   webhook/auth + background loops, via a new `get_privileged_db` dep (admin/internal/webhook/
   customer-auth routers aliased to it; `get_current_admin` too). Leak-free per-tx GUC via a
-  session **`after_begin`** event that re-stamps `app.vani_account_id` on every transaction
-  (survives mid-request commits). `python -m app.provision_db_role` creates `vani_app`
+  session **`after_begin`** event that re-stamps `app.phino_account_id` on every transaction
+  (survives mid-request commits). `python -m app.provision_db_role` creates `phino_app`
   (NOBYPASSRLS) with **selective grants** — DML on tenant tables + SELECT on `plans`, and
   intentionally **no grant on `admin_users`/`audit_logs`**. `server/tests/test_tenant_isolation.py`
   (4 assertions) **passes on Postgres**: tenant sees only own rows; empty GUC → 0 rows
@@ -440,7 +440,7 @@ Cascaded STT→LLM→TTS over the Vobiz SIP trunk is proven end-to-end.
   (invisible on SQLite):** `get_current_admin` read `admin_users` on the tenant engine →
   permission denied; fixed to use `get_privileged_db`.
 - **WS5 — CI dependency/secret scanning (done & pushed):** repo **git-init'd + committed +
-  synced to GitHub** (`udaydt/vani-ai-phase2`, branch `main`); pre-commit secret scan + the
+  synced to GitHub** (`udaydt/phino-ai-phase2`, branch `main`); pre-commit secret scan + the
   `.gitignore` confirm no `.env`/`.db`/secrets are tracked. New `security` job in
   `.github/workflows/ci.yml`: **pip-audit** (server+agent), **bandit** SAST (server, fails on
   med/high), **npm audit** (`--omit=dev` → gates production deps), **gitleaks** (full history).
@@ -451,7 +451,7 @@ Cascaded STT→LLM→TTS over the Vobiz SIP trunk is proven end-to-end.
   bypass, optimized-deps path traversal, launch-editor UNC) — they don't affect the prod build.
 - **Dev still defaults to SQLite** (RLS inert there); set `DATABASE_URL` + `TENANT_DATABASE_URL`
   + `TENANT_DB_PASSWORD` to run on Postgres (see `.env.example`). Verification used a throwaway
-  Neon DB; the `vani_app` password used there should be rotated for any real use.
+  Neon DB; the `phino_app` password used there should be rotated for any real use.
 
 ### 🟢 Phase 9 — Compliance & privacy — built & verified (2026-06-20)
 > The deferred compliance bundle, built as in-product features + runbooks. **KMS stays
@@ -480,6 +480,37 @@ Cascaded STT→LLM→TTS over the Vobiz SIP trunk is proven end-to-end.
   + browser (agent-builder field, drawer badge + erase, zero console errors) + **Neon Postgres
   under RLS** (isolation 4/4 still green, DNC→409, erase works through the tenant engine).
 
+### 🟢 Phase 10 (partial) — Production hardening: infra, observability, scale (2026-07-07)
+> Code-side production-readiness pass. Cloud provisioning (managed Postgres/Redis, IaC,
+> autoscaling policies) and the load/DR drills remain ops work; the app-level building
+> blocks below are in place and verified (compile + import + boot + build green).
+
+- **Containerization:** `server/Dockerfile` + `agent/Dockerfile` (uv, non-root, byte-compiled;
+  agent pre-downloads the Silero VAD model) + web `Dockerfile` (multi-stage Node build → nginx
+  with SPA fallback + security headers, `nginx.conf`) + `.dockerignore`s. `docker-compose.prod.yml`
+  orchestrates web + api + **dedicated dialer worker** + agent + Postgres + Redis with healthchecks.
+- **Observability** (`app/core/observability.py`): structured logging (`LOG_FORMAT=json|text`),
+  **Sentry** (guarded — inert without `SENTRY_DSN`), **OpenTelemetry** FastAPI tracing (guarded —
+  inert without `OTEL_EXPORTER_OTLP_ENDPOINT`); optional deps in `[project.optional-dependencies].observability`
+  (`uv sync --extra observability`). Wired in `main.lifespan`.
+- **Health probes:** `/api/health/live` (liveness) + `/api/health/ready` (readiness → 503 when DB
+  down) for k8s/ECS; `/api/health` kept for back-compat.
+- **Dialer scale-out:** Redis distributed lock (`app/core/locks.py`, no-op single-instance fallback)
+  guards the dialer tick so replicas never double-dial; `DIALER_BACKEND=arq` disables the in-process
+  loop in favor of dedicated **Arq** workers (`app/arq_worker.py`, 5s cron). Deps: `redis`, `arq`.
+- **KMS envelope encryption** (`app/core/crypto.py`): optional AWS KMS backend (`KMS_KEY_ID`) with a
+  `kms:` scheme prefix; existing Fernet ciphertext still decrypts (backwards-compatible), re-encrypt
+  via `app.rotate_secrets`. Falls back to Fernet/MultiFernet by default.
+- **AMD baseline** (`agent/app/worker.py`): heuristic answering-machine detection on the callee's
+  first utterance (English + Hindi voicemail patterns) → reports an `amd` event to the call timeline;
+  optional `amdHangup` ends the call. Full acoustic AMD is a later upgrade.
+- **Vite 5 → 8 upgrade:** cleared the 3 dev-server-only advisories → `npm audit` **0 vulnerabilities**
+  (dropped the `--omit=dev` CI workaround + the esbuild override); build green on Vite 8.1.3 (rolldown).
+  CI web job now `npm ci` on Node 22.
+- **Verified:** `tsc + vite build` green; server `compileall` + full lifespan boot (migrations +
+  observability + dialer) + `/health/ready` green; agent `compileall` + AMD unit check; crypto Fernet
+  roundtrip + KMS-prefix back-compat; `npm ci` green.
+
 ### Phases done: **0–8** fully; **Phase 9 COMPLETE & verified** — technical security (RLS on Postgres, fail-closed secrets + rotation, auth/transport, rate-limiting & abuse, CI scanning) **and** compliance/privacy (recording disclosure, dial-time DNC + auto opt-out, PII retention + right-to-deletion, DLT-TRAI + pen-test runbooks). **Only Phase-9-adjacent item parked in Phase 10:** KMS envelope encryption. **External (driven by the runbooks):** the actual DLT/TRAI registration + a third-party pen-test. Cross-cutting remainder before production: AMD; real payment gateway; a planned **Vite major upgrade** (dev-server advisories). Next per roadmap: Phase 10 (infra/scale/observability: the full SQLite→Postgres cutover lands here) → 11 (QA/beta) → 12 (launch).
 
 ---
@@ -498,7 +529,7 @@ Cascaded STT→LLM→TTS over the Vobiz SIP trunk is proven end-to-end.
 - **Vobiz specifics** still to confirm: channel/concurrency limit, codec (Opus vs G.711),
   DTMF method, CDR access. (Termination host/user/pass/trunk id already in `.env`; the
   LiveKit-side outbound trunk is provisioned: `ST_PHpr4adgky26`.)
-- **Git repo live** — initialized + pushed to GitHub `udaydt/vani-ai-phase2` (branch `main`,
+- **Git repo live** — initialized + pushed to GitHub `udaydt/phino-ai-phase2` (branch `main`,
   initial commit `5ac5464`); CI (web build + server smoke + **security** scanning) runs on push.
   `.env` is gitignored; `*.env.example` are scrubbed (real creds live only in gitignored `.env`).
 - **Postgres/Docker** not installed locally — running on SQLite; switch via `DATABASE_URL`.

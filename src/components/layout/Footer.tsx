@@ -62,7 +62,7 @@ export function Footer() {
         ))}
       </div>
       <div className="mx-auto mt-12 flex max-w-6xl flex-col items-center justify-between gap-3 border-t border-night/10 pt-6 text-xs text-night/40 sm:flex-row">
-        <p>© {new Date().getFullYear()} Vani AI. All rights reserved.</p>
+        <p>© {new Date().getFullYear()} Phino AI. All rights reserved.</p>
         <div className="flex gap-5">
           <Link to="/admin" className="transition hover:text-night/70">Admin</Link>
           <a href="#" className="transition hover:text-night/70">Privacy</a>

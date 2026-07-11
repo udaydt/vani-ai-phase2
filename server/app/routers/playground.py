@@ -14,7 +14,7 @@ from app.schemas import CamelModel
 router = APIRouter(prefix="/playground", tags=["playground"])
 
 # Worker agents register under this name; the token requests dispatch to it.
-AGENT_NAME = "vani-agent"
+AGENT_NAME = "phino-agent"
 
 
 class PlaygroundTokenIn(CamelModel):

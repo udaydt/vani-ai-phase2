@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Mic, Brain, AudioLines, Activity, Globe } from "lucide-react";
+import { Mic, Brain, AudioLines, Globe } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { StaggerGroup, StaggerItem } from "@/components/shared/AnimatedSection";
@@ -13,10 +13,6 @@ const kindMeta: Record<ProviderKind, { label: string; icon: typeof Mic }> = {
   llm: { label: "Language Models", icon: Brain },
   tts: { label: "Text-to-Speech", icon: AudioLines },
 };
-
-// deterministic pseudo-metrics for display
-const latency = (id: string) => 80 + (id.charCodeAt(0) % 7) * 22;
-const usage = (id: string) => 40 + (id.charCodeAt(1) % 6) * 9;
 
 export default function AdminProviders() {
   return (
@@ -100,29 +96,6 @@ function ProviderCard({ provider: p }: { provider: Provider }) {
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2 border-t border-night/[0.06] pt-4">
-        <div className="flex items-center gap-2">
-          <Activity className="h-4 w-4 text-brand-600" />
-          <div>
-            <p className="text-sm font-semibold text-night">{latency(p.id)}ms</p>
-            <p className="text-[11px] text-night/40">p50 latency</p>
-          </div>
-        </div>
-        <div>
-          <div className="mb-1 flex justify-between text-[11px] text-night/40">
-            <span>Capacity</span>
-            <span>{usage(p.id)}%</span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-night/[0.06]">
-            <div className="h-full rounded-full bg-brand-gradient" style={{ width: `${usage(p.id)}%` }} />
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-4">
-        <p className="mb-1.5 text-[11px] uppercase tracking-wider text-night/35">API key</p>
-        <input className="input-field font-mono text-xs" type="password" defaultValue="sk_••••••••••••••••••••" />
-      </div>
     </motion.div>
   );
 }

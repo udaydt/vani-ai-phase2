@@ -20,8 +20,8 @@ engine = create_engine(
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, future=True)
 
-# Tenant engine — connects as the non-owner ``vani_app`` role so Postgres RLS is
-# enforced on every customer request (scoped by the per-request app.vani_account_id
+# Tenant engine — connects as the non-owner ``phino_app`` role so Postgres RLS is
+# enforced on every customer request (scoped by the per-request app.phino_account_id
 # GUC set in deps.get_current_user). When no separate tenant URL is configured
 # (local dev / SQLite, where RLS is inert) it transparently reuses the main engine.
 if settings.has_tenant_engine:
@@ -40,17 +40,17 @@ else:
 
 # Re-stamp the RLS tenant GUC at the start of EVERY transaction a tenant session
 # opens, reading the account id stashed on the session (deps.get_current_user sets
-# ``session.info["vani_account_id"]``). This survives mid-request commits (which can
+# ``session.info["phino_account_id"]``). This survives mid-request commits (which can
 # hand the session a fresh pooled connection) and, being transaction-local, never
 # leaks across requests. Only wired when a distinct Postgres tenant engine exists.
 if settings.has_tenant_engine:
 
     @event.listens_for(TenantSessionLocal, "after_begin")
     def _apply_tenant_guc(session, transaction, connection):  # noqa: ANN001
-        account_id = session.info.get("vani_account_id")
+        account_id = session.info.get("phino_account_id")
         if account_id:
             connection.exec_driver_sql(
-                "SELECT set_config('app.vani_account_id', %s, true)", (account_id,)
+                "SELECT set_config('app.phino_account_id', %s, true)", (account_id,)
             )
 
 
