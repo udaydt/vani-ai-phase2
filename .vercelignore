@@ -1,0 +1,10 @@
+server/
+agent/
+infra/
+docs/
+.venv/
+**/__pycache__/
+docker-compose*.yml
+Dockerfile
+nginx.conf
+memory.md
