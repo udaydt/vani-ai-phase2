@@ -77,7 +77,7 @@ uv run --directory agent python -m app.worker dev
 
 ## 5. Credentials & config (real values live in gitignored `.env`, NOT in git)
 - `server/.env` + `agent/.env`: LiveKit Cloud (url/key/secret), Vobiz SIP trunk (host/user/pass + `VOBIZ_OUTBOUND_TRUNK_ID`), **`LIVEKIT_OUTBOUND_TRUNK_ID=ST_PHpr4adgky26`**, Deepgram/OpenAI/Cartesia/Sarvam keys, AWS S3 (bucket `vani-call-recordings`, `ap-south-1`, private + presigned playback), `OPENAI_API_KEY` (post-call runner), `ENCRYPTION_KEY(S)` (Fernet/MultiFernet), rate-limit/abuse settings.
-- `*.env.example` are scrubbed of live creds. User's test phone: **+918780120998**.
+- `*.env.example` are scrubbed of live creds. Owner's test phone: **[redacted]**.
 - `PUBLIC_BASE_URL` empty in dev (LiveKit can't reach localhost → worker reports call state via the internal API); set to an https tunnel/URL in prod for webhooks.
 
 ## 6. What's built & verified — Phases 0–9

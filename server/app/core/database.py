@@ -5,8 +5,17 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import settings
 
-# SQLite needs check_same_thread=False when used across FastAPI's threadpool.
-connect_args = {"check_same_thread": False} if settings.is_sqlite else {}
+# SQLite needs check_same_thread=False across FastAPI's threadpool; Postgres gets a
+# connect timeout so a bad network path (e.g. a security-group/IP change) fails fast
+# instead of hanging the app indefinitely. Readiness (/api/health/ready) then reports
+# the outage rather than blocking.
+connect_args = (
+    {"check_same_thread": False} if settings.is_sqlite else {"connect_timeout": 10}
+)
+
+# Recycle pooled connections periodically — managed Postgres (RDS) drops idle
+# connections, which would otherwise surface as stale-connection errors.
+_pool_recycle = 1800
 
 # Privileged ("owner") engine — owns the schema, used by migrations/seed, admin +
 # internal endpoints, and the background dialer/post-call loops. It bypasses RLS,
@@ -15,6 +24,7 @@ engine = create_engine(
     settings.sqlalchemy_url,
     connect_args=connect_args,
     pool_pre_ping=True,
+    pool_recycle=_pool_recycle,
     future=True,
 )
 
@@ -27,7 +37,9 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, futu
 if settings.has_tenant_engine:
     tenant_engine = create_engine(
         settings.tenant_sqlalchemy_url,
+        connect_args={"connect_timeout": 10},
         pool_pre_ping=True,
+        pool_recycle=_pool_recycle,
         future=True,
     )
     TenantSessionLocal = sessionmaker(
